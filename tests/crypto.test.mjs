@@ -15,16 +15,20 @@ import {
   DOMAIN_PREFIX,
   LABELS,
   CODE_LENGTH,
+  LEGACY_CODE_LENGTH,
+  SUPPORTED_CODE_LENGTHS,
   ID_LENGTH,
   ID_BYTES,
   IV_BYTES,
   KEY_BITS,
   PBKDF2_ITERATIONS,
+  LEGACY_PBKDF2_ITERATIONS,
   generateCode,
   normalizeCode,
   formatCode,
   groupIdFromCode,
   deriveGroupKey,
+  iterationsForLength,
   randomSecret,
   idFromSecret,
   padToBucket,
@@ -32,12 +36,17 @@ import {
   open,
   avatarFor
 } from '../public/crypto.js';
+/* The code store's regex is the other place a length is written down, so it is exercised on the
+   same 16- and 20-character codes the crypto module accepts. */
+import { codeFor, saveCode } from '../public/store.js';
 /* The server's half of the same envelope. The iv was counted as 16 characters in one file and 12
    bytes in the other, so the cross-check below is the point of the import, not a detail. */
 import { IV_BASE64_CHARS, isSealed } from '../src/wire.js';
 
-/* Crockford base32: 0-9, then A-H (no I), J, K, M, N, P-T (no U), V-Z. */
-const CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{16}$/;
+/* Crockford base32: 0-9, then A-H (no I), J, K, M, N, P-T (no U), V-Z. New codes are 20 long. */
+const CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{20}$/;
+const LEGACY_CODE = 'ABCDEFGHJKMNPQRS';
+const NEW_CODE = 'ABCDEFGHJKMNPQRSTVWX';
 const BASE64URL_22 = /^[A-Za-z0-9_-]{22}$/;
 const HEX_64 = /^[0-9a-f]{64}$/;
 const SAMPLES = 200;
@@ -58,11 +67,14 @@ test('the alphabet is Crockford base32 and the constants name the plan', () => {
   }
 
   assert.equal(DOMAIN_PREFIX, 'sp1:');
-  assert.equal(CODE_LENGTH, 16);
+  assert.equal(CODE_LENGTH, 20, 'new groups carry 100 bits');
+  assert.equal(LEGACY_CODE_LENGTH, 16, 'codes already in the wild stay 80 bits');
+  assert.deepEqual([...SUPPORTED_CODE_LENGTHS], [16, 20], 'only the old and new lengths are accepted');
   assert.equal(KEY_BITS, 256);
   assert.equal(IV_BYTES, 12);
   assert.equal(ID_LENGTH, 22);
-  assert.equal(PBKDF2_ITERATIONS, 210_000);
+  assert.equal(PBKDF2_ITERATIONS, 600_000, 'the new floor for new groups');
+  assert.equal(LEGACY_PBKDF2_ITERATIONS, 210_000, 'and the old cost for old groups');
 });
 
 test('every derivation label carries the sp1: domain prefix', () => {
@@ -89,7 +101,7 @@ test('every derivation label carries the sp1: domain prefix', () => {
   }
 });
 
-test('a generated code is 16 Crockford characters, never a lookalike', () => {
+test('a generated code is 20 Crockford characters, never a lookalike', () => {
   const codes = Array.from({ length: SAMPLES }, () => generateCode());
   const symbols = new Set();
 
@@ -97,16 +109,18 @@ test('a generated code is 16 Crockford characters, never a lookalike', () => {
     assert.equal(typeof code, 'string');
     assert.match(code, CODE_PATTERN);
     assert.equal(normalizeCode(code), code, 'a generated code is already normalised');
+    assert.equal(formatCode(code).replace(/-/g, ''), code, 'formatting is reversible');
     for (const character of code) symbols.add(character);
   }
 
   assert.equal(new Set(codes).size, SAMPLES, 'every draw is fresh');
-  /* 3200 draws over 32 symbols: a capture of fewer than 24 proves the generator is stuck. */
+  /* 4000 draws over 32 symbols: a capture of fewer than 24 proves the generator is stuck. */
   assert.ok(symbols.size >= 24, `only ${symbols.size} distinct symbols in ${SAMPLES} codes`);
 });
 
-test('normalisation folds case, spaces and dashes', () => {
-  const canonical = 'ABCDEFGHJKMNPQRS';
+test('normalisation folds case, spaces and dashes at both lengths', () => {
+  const canonical = LEGACY_CODE;
+  const modern = NEW_CODE;
 
   assert.equal(normalizeCode('abcdefghjkmnpqrs'), canonical);
   assert.equal(normalizeCode('abcd-efgh jkmn pqrs'), canonical);
@@ -114,8 +128,13 @@ test('normalisation folds case, spaces and dashes', () => {
   assert.equal(normalizeCode(formatCode('abcdefghjkmnpqrs')), canonical);
   assert.equal(normalizeCode(canonical), normalizeCode(normalizeCode(canonical)));
 
-  assert.equal(formatCode(canonical), 'ABCD-EFGH-JKMN-PQRS');
+  assert.equal(normalizeCode(modern.toLowerCase()), modern);
+  assert.equal(normalizeCode('ABCD-EFGH JKMN-PQRS TVWX'), modern);
+  assert.equal(normalizeCode(formatCode(modern.toLowerCase())), modern);
+
+  assert.equal(formatCode(canonical), 'ABCD-EFGH-JKMN-PQRS', 'a legacy code keeps four blocks');
   assert.equal(formatCode('abcdefgh-jkmnpqrs'), 'ABCD-EFGH-JKMN-PQRS');
+  assert.equal(formatCode(modern), 'ABCD-EFGH-JKMN-PQRS-TVWX', 'a new code takes five blocks');
 });
 
 test('I and L read as 1, O as 0 and U as V', () => {
@@ -129,13 +148,21 @@ test('a wrong length or an impossible character throws instead of passing', () =
   const wrongLength = [
     '',
     'ABC',
-    'ABCDEFGHJKMNPQR',
-    'ABCDEFGHJKMNPQRSX',
+    LEGACY_CODE.slice(0, 15),
+    NEW_CODE.slice(0, 17),
+    NEW_CODE.slice(0, 18),
+    NEW_CODE.slice(0, 19),
+    `${NEW_CODE}Y`,
     'ABCD EFGH-JKMN-PQRS-0'
   ];
   for (const bad of wrongLength) {
     assert.throws(() => normalizeCode(bad), Error, `"${bad}" must be refused`);
   }
+
+  /* Both supported lengths pass the same fold, so a refusal above cannot be a validator that
+     refuses every code it sees. */
+  assert.equal(normalizeCode(LEGACY_CODE), LEGACY_CODE);
+  assert.equal(normalizeCode(NEW_CODE), NEW_CODE);
 
   /* A 15-character input whose last character upper-cases to two must not arrive as 16 and derive
      a key for a group the person did not type. */
@@ -151,7 +178,7 @@ test('a wrong length or an impossible character throws instead of passing', () =
     assert.throws(() => normalizeCode(notAString), /must be a string/);
   }
 
-  assert.throws(() => normalizeCode('ABCDEFGHJKMNPQR'), /16/);
+  assert.throws(() => normalizeCode('ABCDEFGHJKMNPQR'), /16 or 20/);
 });
 
 test('the group id is 64 lowercase hex characters and does not carry the code', async () => {
@@ -467,12 +494,13 @@ test('prints the derived group id shape', async (t) => {
 });
 
 /*
- * A known-answer vector. The three labels, the salt recipe and the iteration count are already in
- * browsers: move one and every group id and every key in the wild moves with it, so a group opens
- * to nothing and its records are unreadable. Consistency checks cannot see that — each derivation
- * still agrees with itself — so the bytes themselves are pinned here.
+ * A known-answer vector from before the 20-character upgrade. The three labels, the salt recipe and
+ * the 210,000-iteration cost for a 16-character code are already in browsers: move one and every
+ * group id and every key in the wild moves with it, so a group opens to nothing and its records are
+ * unreadable. Consistency checks cannot see that — each derivation still agrees with itself — so
+ * the bytes themselves are pinned here. This vector is the backward-compatibility gate.
  */
-const KAT_CODE = 'ABCDEFGHJKMNPQRS';
+const KAT_CODE = LEGACY_CODE;
 const KAT_GROUP_ID = '0fdd7a502a8bb14cf22851cd4a0c60fca5c514fb7c8ecb391dc47e3f9be7f786';
 const KAT_SECRET = 'AAECAwQFBgcICQoLDA0ODw';
 const KAT_MEMBER_ID = 'EPOcSRlhtThBdbTwu7zU9Q';
@@ -494,11 +522,80 @@ test('the derivation is pinned to known bytes', async () => {
     'the vector names the same group through the formatted reading'
   );
   assert.equal(await idFromSecret(KAT_SECRET), KAT_MEMBER_ID);
+  assert.equal(
+    iterationsForLength(16),
+    210_000,
+    'the 16-character vector must keep the legacy cost, not the new one'
+  );
   assert.deepEqual(
     await open(await deriveGroupKey(KAT_CODE), KAT_SEALED),
     { k: 'v' },
     'a key derived differently must not open a frame sealed before the change'
   );
+});
+
+test('the KDF cost is chosen by length and no other length gets a choice', () => {
+  assert.equal(iterationsForLength(LEGACY_CODE_LENGTH), LEGACY_PBKDF2_ITERATIONS);
+  assert.equal(iterationsForLength(CODE_LENGTH), PBKDF2_ITERATIONS);
+
+  for (const bad of [15, 17, 18, 19, 21, 0, -16, 16.5, '16', null, undefined]) {
+    assert.throws(
+      () => iterationsForLength(bad),
+      /16 or 20 characters/,
+      `${String(bad)} must not silently choose a cost`
+    );
+  }
+});
+
+test('a 20-character code derives a key at the new cost and round-trips', async () => {
+  const code = generateCode();
+  assert.equal(code.length, 20);
+  assert.equal(iterationsForLength(code.length), 600_000);
+
+  const key = await deriveGroupKey(code);
+  assert.equal(key.algorithm.name, 'AES-GCM');
+  assert.equal(key.algorithm.length, KEY_BITS);
+  assert.equal(key.extractable, false);
+  assert.deepEqual([...key.usages].sort(), ['decrypt', 'encrypt']);
+
+  const value = { group: 'Flat 3', amount: 123456, note: '₹ and émoji 🧾' };
+  const sealed = await seal(key, value);
+  assert.deepEqual(await open(key, sealed), value);
+
+  /* The formatted, lower-cased reading is the same code, so it is the same key and the same frame. */
+  const again = await deriveGroupKey(formatCode(code).toLowerCase());
+  const againSealed = await seal(again, value);
+  assert.deepEqual(await open(key, againSealed), value);
+  assert.equal(await groupIdFromCode(formatCode(code).toLowerCase()), await groupIdFromCode(code));
+});
+
+test('the code store accepts both supported lengths and rejects every other one', () => {
+  const storage = new Map();
+  const tab = {
+    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value))
+  };
+  const legacyGroup = 'a'.repeat(64);
+  const newGroup = 'b'.repeat(64);
+
+  assert.equal(saveCode(tab, legacyGroup, LEGACY_CODE), true);
+  assert.equal(saveCode(tab, newGroup, NEW_CODE), true);
+  assert.equal(codeFor(tab, legacyGroup), LEGACY_CODE, 'a legacy code still comes back');
+  assert.equal(codeFor(tab, newGroup), NEW_CODE, 'and a new code is kept too');
+
+  for (const bad of [
+    LEGACY_CODE.slice(0, 15),
+    NEW_CODE.slice(0, 17),
+    NEW_CODE.slice(0, 18),
+    NEW_CODE.slice(0, 19),
+    `${NEW_CODE}Y`,
+    LEGACY_CODE.toLowerCase(),
+    'ABCDEFGHJKMNPQRI',
+    'ABCDEFGHJKMNPQRS='
+  ]) {
+    assert.equal(saveCode(tab, newGroup, bad), false, `"${bad}" must not be stored`);
+  }
+  assert.equal(codeFor(tab, newGroup), NEW_CODE, 'a refused code leaves the stored one alone');
 });
 
 test('a seal can bind the record it belongs to', async () => {

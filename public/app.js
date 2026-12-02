@@ -422,7 +422,7 @@ export function codeFromInput(input) {
   try {
     return { ok: true, code: normalizeCode(value) };
   } catch {
-    return { ok: false, message: 'A group code is 16 characters. Check it and try again.' };
+    return { ok: false, message: 'A group code is 16 or 20 characters. Check it and try again.' };
   }
 }
 
