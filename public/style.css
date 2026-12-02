@@ -2458,6 +2458,18 @@ button {
   margin: 0 0 var(--space-4);
 }
 
+.docs-title {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.6rem);
+  letter-spacing: -0.035em;
+}
+
+.docs-lede {
+  max-width: 40rem;
+  margin: 0 0 var(--space-5);
+  color: var(--muted);
+}
+
 .docs-note {
   margin-top: var(--space-4);
 }
