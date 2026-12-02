@@ -29,6 +29,7 @@ const SHELL = [
   '/store.js',
   '/sync.js',
   '/icon.svg',
+  '/favicon.svg',
   '/manifest.webmanifest'
 ];
 

@@ -548,7 +548,7 @@ export function init(doc = document, win = window) {
   const settleAmount = doc.getElementById('settle-amount');
   const settleDate = doc.getElementById('settle-date');
   const settleTime = doc.getElementById('settle-time');
-  const settleNoteInput = doc.getElementById('settle-note');
+  const settleNoteInput = doc.getElementById('settle-note-input');
   const settleError = doc.getElementById('settle-error');
   const settleSave = doc.getElementById('settle-save');
   const settleCancel = doc.getElementById('settle-cancel');
