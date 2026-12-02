@@ -189,7 +189,44 @@ export async function assertRoomGone(request, baseURL, groupId) {
   expect(response.status(), 'room should be gone after cleanup').toBe(404);
 }
 
+/**
+ * End the group from a fresh page in the same browser context.
+ *
+ * The organizer's seat lives in localStorage; only the code is tab-scoped. Writing the code back
+ * into this new tab's sessionStorage before the page boots lets the stored seat resume the group,
+ * so cleanup does not depend on the original page still being healthy. It never creates a member
+ * or a second group.
+ */
+async function endGroupFromFreshPage(page, code, groupId) {
+  const fresh = await page.context().newPage();
+  try {
+    await fresh.addInitScript(
+      ({ id, value }) => {
+        try {
+          sessionStorage.setItem('splitter:codes', JSON.stringify({ [id]: value }));
+        } catch {
+          /* a storage that refuses still falls through to the operator path */
+        }
+      },
+      { id: groupId, value: code }
+    );
+    await fresh.goto('/');
+    await expect(sel.group.header(fresh)).toBeVisible({ timeout: 20_000 });
+    await endGroupViaUI(fresh);
+  } finally {
+    await fresh.close().catch(() => {});
+  }
+}
+
 export async function cleanupGroup({ page, request, baseURL, code, cleanupState }) {
+  // Derive the id first: the fresh-page fallback and the room assertion both need it.
+  let groupId;
+  try {
+    groupId = await deriveGroupId(code);
+  } catch (err) {
+    cleanupState.idError = err instanceof Error ? err.message : String(err);
+  }
+
   // Attempt UI cleanup first. Never log code/groupId.
   try {
     if (page && !page.isClosed()) {
@@ -201,11 +238,16 @@ export async function cleanupGroup({ page, request, baseURL, code, cleanupState 
     cleanupState.uiError = err instanceof Error ? err.message : String(err);
   }
 
-  let groupId;
-  try {
-    groupId = await deriveGroupId(code);
-  } catch (err) {
-    cleanupState.idError = err instanceof Error ? err.message : String(err);
+  // The page may have crashed or navigated away. A fresh tab in the same context can still
+  // resume the stored organizer seat from the code, without creating another group.
+  if (!cleanupState.uiEnded && page && !page.isClosed() && groupId) {
+    try {
+      await endGroupFromFreshPage(page, code, groupId);
+      cleanupState.uiEnded = true;
+      cleanupState.freshPageEnded = true;
+    } catch (err) {
+      cleanupState.freshPageError = err instanceof Error ? err.message : String(err);
+    }
   }
 
   if (groupId) {
