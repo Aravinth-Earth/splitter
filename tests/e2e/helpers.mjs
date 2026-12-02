@@ -7,16 +7,16 @@ export { deriveGroupId };
 // survive layout/text churn in other lanes.
 export const sel = {
   create: {
-    name: (page) => page.getByLabel('Group name'),
-    currency: (page) => page.getByLabel('Currency'),
-    displayName: (page) => page.getByLabel('Your name'),
+    name: (page) => page.locator('#create-panel').getByLabel('Group name'),
+    currency: (page) => page.locator('#create-panel').getByLabel('Currency'),
+    displayName: (page) => page.locator('#create-panel').getByLabel('Your name'),
     submit: (page) => page.getByRole('button', { name: 'Create group', exact: true }),
     formError: (page) => page.locator('#form-error'),
   },
   join: {
     show: (page) => page.getByRole('button', { name: 'Have a code? Join a group' }),
-    code: (page) => page.getByLabel('Group code'),
-    name: (page) => page.getByLabel('Your name'),
+    code: (page) => page.locator('#join-panel').getByLabel('Group code'),
+    name: (page) => page.locator('#join-panel').getByLabel('Your name'),
     submit: (page) => page.getByRole('button', { name: 'Ask to join', exact: true }),
     error: (page) => page.locator('#join-error'),
   },
