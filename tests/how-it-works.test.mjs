@@ -187,7 +187,7 @@ test('the panel is reachable from the landing form and from the group screen', (
   assert.ok(group, 'the page must still carry the group screen');
 
   const linkIn = (source, where) => {
-    const links = [...source.matchAll(/<a\b[^>]*href="docs\.html"[^>]*>([\s\S]*?)<\/a>/gi)];
+    const links = [...source.matchAll(/<a\b[^>]*href="\/docs"[^>]*>([\s\S]*?)<\/a>/gi)];
     assert.equal(links.length, 1, `${where} must offer exactly one link to the docs page, found ${links.length}`);
     assert.ok(readableText(links[0][1]).length > 0, `${where} link must have a label`);
     assert.match(readableText(links[0][1]).toLowerCase(), /how this works/, `${where} link must say what it opens`);
@@ -208,7 +208,7 @@ test('the panel needs no script and no network to be read', () => {
   const shell = shellSource.match(/const SHELL = \[([\s\S]*?)\];/);
   assert.ok(shell, 'sw.js must declare the shell it keeps');
   assert.match(shell[1], /(^|[\s,])'\/'/, 'the shell must cache the app page');
-  assert.match(shell[1], /'\/docs\.html'/, 'the docs page must be readable offline too');
+  assert.match(shell[1], /'\/docs'/, 'the docs page must be readable offline too');
 });
 
 test('the panel is not a modal and does not take focus on load', () => {

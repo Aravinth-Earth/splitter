@@ -19,7 +19,7 @@ const SHELL = [
   '/app.js?v=2',
   '/style.css?v=2',
   '/theme.js?v=2',
-  '/docs.html',
+  '/docs',
   '/balance.js',
   '/calc.js',
   '/cache.js',
