@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Splitter">
+  <rect width="512" height="512" rx="112" fill="#0d1117" />
+  <path d="M160 144v224" stroke="#4c8dff" stroke-width="40" stroke-linecap="round" />
+  <path d="M160 256h192" stroke="#4c8dff" stroke-width="40" stroke-linecap="round" />
+  <path d="M352 144l96 112-96 112" fill="none" stroke="#e6edf3" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

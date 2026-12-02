@@ -97,3 +97,38 @@ test('the old site mount is not an alias: the site owns that path now', async ()
   });
   assert.notEqual(create.status, 200, 'an old-path write must never reserve a slot');
 });
+
+test('health names the deployed version, so a build can be proven live', async () => {
+  const { status, headers, text } = await get('/api/health');
+
+  assert.equal(status, 200);
+  assert.equal(headers.get('cache-control'), 'no-store');
+  assert.deepEqual(JSON.parse(text), { ok: true, version: '0.2.0' });
+});
+
+test('the Worker sets the cache policy: pages and sw.js revalidate, ?v= is immutable', async () => {
+  const page = await get('/');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('cache-control'), 'no-cache');
+  assert.ok(page.headers.get('content-security-policy'), 'the page still carries the CSP');
+
+  const html = await get('/index.html?v=2');
+  assert.equal(html.headers.get('cache-control'), 'no-cache', 'a version cannot freeze a page');
+
+  const worker = await get('/sw.js');
+  assert.equal(worker.status, 200);
+  assert.equal(worker.headers.get('cache-control'), 'no-cache');
+
+  const versioned = await get('/app.js?v=2');
+  assert.equal(versioned.status, 200);
+  assert.equal(versioned.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+
+  const plain = await get('/calc.js');
+  assert.equal(plain.status, 200);
+  assert.equal(plain.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+
+  const missing = await get('/nope.js?v=2');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('cache-control'), 'no-store', 'a version never makes a 404 cacheable');
+});
+

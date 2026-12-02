@@ -51,6 +51,9 @@ for (const file of assets.filter((path) => path.endsWith('.js'))) {
    `332321.xyz.attacker.example` and a `localhost` that only appears in a path cannot pass. */
 const allowedHosts = new Set(['332321.xyz', 'www.332321.xyz', 'localhost', '127.0.0.1']);
 const urlPattern = /\bhttps?:\/\/[^\s"'<>)]+/gi;
+/* The SVG namespace is a vocabulary name, not a request: a standalone .svg has to declare it, and
+   no browser fetches it. Everything else still has to name this origin. */
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /* `src="//host/x"` loads a third party without ever spelling a scheme. */
 const protocolRelativePattern = /\b(?:src|href)\s*=\s*["']\/\/[^"']+/gi;
 const bannedHosts = [
@@ -88,6 +91,7 @@ for (const file of assets) {
   const flat = text.toLowerCase().replace(/\s+/g, ' ');
 
   for (const match of text.matchAll(urlPattern)) {
+    if (match[0] === SVG_NAMESPACE) continue;
     let host;
     try {
       host = new URL(match[0]).hostname.toLowerCase();
