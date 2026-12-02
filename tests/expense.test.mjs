@@ -39,12 +39,121 @@ test('expense: a typed amount becomes integer paise, and the edges are refused',
   }
 });
 
-test('expense: an amount is shown in the group currency', () => {
-  const shown = formatPaise(123_456, 'INR');
-  assert.ok(shown.includes('1,234.56'), shown);
-  assert.ok(shown.includes('₹'), shown);
-  assert.ok(formatPaise(100, 'EUR').includes('1.00'));
-  assert.ok(formatPaise(100, 'nonsense').includes('₹'), 'an unknown currency falls back to INR');
+test('expense: every supported currency formats with its own locale and symbol', () => {
+  assert.equal(formatPaise(123_456, 'INR'), '₹1,234.56');
+  assert.equal(formatPaise(123_456, 'EUR'), '€1,234.56');
+  assert.equal(formatPaise(123_456, 'USD'), '$1,234.56');
+  assert.equal(formatPaise(123_456, 'GBP'), '£1,234.56');
+
+  assert.equal(formatPaise(MAX_PAISE, 'INR'), '₹1,00,00,000.00');
+  assert.equal(formatPaise(MAX_PAISE, 'EUR'), '€10,000,000.00');
+  assert.equal(formatPaise(MAX_PAISE, 'USD'), '$10,000,000.00');
+  assert.equal(formatPaise(MAX_PAISE, 'GBP'), '£10,000,000.00');
+
+  assert.equal(formatPaise(100, 'nonsense'), '₹1.00', 'an unknown currency falls back to INR');
+});
+
+test('expense: INR grouping and the legacy spellings stay valid', () => {
+  assert.deepEqual(parseAmount('1,234.56'), { ok: true, paise: 123_456 });
+  assert.deepEqual(parseAmount('1,234.56', 'INR'), { ok: true, paise: 123_456 });
+  assert.deepEqual(parseAmount(' 12 ', 'INR'), { ok: true, paise: 1_200 });
+  assert.deepEqual(parseAmount('1.', 'INR'), { ok: true, paise: 100 });
+  assert.deepEqual(parseAmount('0.01', 'INR'), { ok: true, paise: 1 });
+  assert.deepEqual(parseAmount('1,00,00,000', 'INR'), { ok: true, paise: MAX_PAISE });
+
+  for (const currency of ['USD', 'GBP']) {
+    assert.deepEqual(parseAmount('10,000,000', currency), { ok: true, paise: MAX_PAISE });
+    assert.deepEqual(parseAmount('1,234.56', currency), { ok: true, paise: 123_456 });
+  }
+
+  for (const bad of ['1,2,3', '1,234,56', '1,2345', '12,50']) {
+    const result = parseAmount(bad, 'INR');
+    assert.equal(result.ok, false, `${JSON.stringify(bad)} is not valid INR grouping`);
+  }
+});
+
+test('expense: EUR reads a single comma as its decimal point', () => {
+  assert.deepEqual(parseAmount('12,50', 'EUR'), { ok: true, paise: 1_250 });
+  assert.deepEqual(parseAmount('1,5', 'EUR'), { ok: true, paise: 150 });
+  assert.deepEqual(parseAmount('0,01', 'EUR'), { ok: true, paise: 1 });
+  assert.deepEqual(
+    parseAmount('1,234', 'EUR'),
+    { ok: true, paise: 123_400 },
+    'three trailing digits are grouping, not a decimal'
+  );
+  assert.deepEqual(parseAmount('1,234.56', 'EUR'), { ok: true, paise: 123_456 });
+  assert.deepEqual(parseAmount('10,000,000', 'EUR'), { ok: true, paise: MAX_PAISE });
+
+  assert.deepEqual(parseCustomAmount('12,50', 'EUR'), { ok: true, paise: 1_250 });
+  assert.deepEqual(parseCustomAmount('0', 'EUR'), { ok: true, paise: 0 });
+
+  for (const currency of ['INR', 'USD', 'GBP']) {
+    assert.equal(
+      parseAmount('12,50', currency).ok,
+      false,
+      `${currency} treats the comma as grouping, so 12,50 is ambiguous`
+    );
+  }
+  for (const bad of ['1,2,3', '1,23,45', '1.2.3', '1.234,56']) {
+    assert.equal(parseAmount(bad, 'EUR').ok, false, `${JSON.stringify(bad)} is ambiguous`);
+  }
+});
+
+test('expense: the maximum message uses the selected currency', () => {
+  const cases = [
+    ['INR', '1,00,00,000.01', '₹1,00,00,000.00'],
+    ['EUR', '10,000,000.01', '€10,000,000.00'],
+    ['USD', '10,000,000.01', '$10,000,000.00'],
+    ['GBP', '10,000,000.01', '£10,000,000.00']
+  ];
+
+  for (const [currency, input, shown] of cases) {
+    const amount = parseAmount(input, currency);
+    assert.equal(amount.ok, false, currency);
+    assert.ok(amount.message.includes(shown), `${currency}: ${amount.message}`);
+
+    const custom = parseCustomAmount(input, currency);
+    assert.equal(custom.ok, false, currency);
+    assert.ok(custom.message.includes(shown), `${currency}: ${custom.message}`);
+
+    if (currency !== 'INR') {
+      assert.equal(amount.message.includes('₹'), false, `${currency} must not print ₹`);
+      assert.equal(custom.message.includes('₹'), false, `${currency} must not print ₹`);
+    }
+  }
+});
+
+test('expense: custom split short and over messages use the group currency', () => {
+  const shortEur = splitFor({
+    mode: 'custom',
+    amountPaise: 99_900,
+    amounts: { a: 60_000, b: 39_899 },
+    currency: 'EUR'
+  });
+  assert.equal(shortEur.ok, false);
+  assert.match(shortEur.message, /Short by €0\.01/);
+
+  const overGbp = splitFor({
+    mode: 'custom',
+    amountPaise: 100,
+    amounts: { a: 101 },
+    currency: 'GBP'
+  });
+  assert.equal(overGbp.ok, false);
+  assert.match(overGbp.message, /Over by £0\.01/);
+
+  const shortUsd = splitFor({
+    mode: 'custom',
+    amountPaise: 100,
+    amounts: { a: 99 },
+    currency: 'USD'
+  });
+  assert.equal(shortUsd.ok, false);
+  assert.match(shortUsd.message, /Short by \$0\.01/);
+
+  const defaultInr = splitFor({ mode: 'custom', amountPaise: 100, amounts: { a: 101 } });
+  assert.equal(defaultInr.ok, false);
+  assert.match(defaultInr.message, /Over by ₹0\.01/, 'the default stays INR');
 });
 
 test('expense: the preview and the saved map are one call', () => {
