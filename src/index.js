@@ -35,9 +35,9 @@ export function cacheControlFor(pathname, hasVersion) {
   return 'public, max-age=0, must-revalidate';
 }
 
-/* 'unsafe-inline' is needed by the pre-paint theme script in <head>; the page talks only to its
-   own origin, so connect-src stays 'self' (WebSocket connections to the same origin are covered
-   by connect-src). */
+/* 'unsafe-inline' is needed by the generated 404 page's inline <style>; the page itself talks only
+   to its own origin, so connect-src stays 'self' (WebSocket connections to the same origin are
+   covered by connect-src). */
 const SECURITY_HEADERS = {
   'content-security-policy': [
     "default-src 'self'",

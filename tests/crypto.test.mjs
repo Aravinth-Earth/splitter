@@ -534,6 +534,33 @@ test('the derivation is pinned to known bytes', async () => {
   );
 });
 
+/*
+ * A vector for the new path. The 20-character code is a different length, so the iteration count
+ * changes; a round-trip cannot catch a derivation that moved because it would agree with itself.
+ * Pinning the group id and a sealed frame makes the 600,000-iteration path a gate too.
+ */
+const KAT20_CODE = 'ABCDEFGHJKMNPQRSTVWX';
+const KAT20_GROUP_ID = '4cb2d85edc231f395176daba76839dbb46b3b6cbc538e15bf96ede388735c5bd';
+const KAT20_SEALED = {
+  iv: 'FCRHOwuvpkbGlOAs',
+  ct: '0tvBfGp_ZKsc6AZld7xBIslW47IZBY6zlTgnicBsetx-kyveiWI-Olapu4k7fELPamUt1cfdTDvPs3BCCa0hSnVNL5BxWRh0FV1kI0vavb1t0q9j5hBcZXQ1VYBMbCSiJ8xM6bQ85Eze1Ru7Scy51hcjBwcdwPd2zy8t5W_rIu8xcf0ji4f6IPbiwPTo88JB_hzl9uS5kyTr2RuauXLibOtPWhHmImDFI3_87PTr4nsxEOvcC3pfWZTy3Z4Mw-Pkr1Q9rWiHWjzDyLFMq7eVxNSsfwPeC_pgI8NI8nbz5PILpjQNfy3wDU0qMuT0EFQwfHXfrF-P6OK-IT267xba5R5rSbZ9MhwItj7elL_gt2Q'
+};
+
+test('the new 20-character derivation is pinned to known bytes', async () => {
+  assert.equal(iterationsForLength(KAT20_CODE.length), 600_000);
+  assert.equal(await groupIdFromCode(KAT20_CODE), KAT20_GROUP_ID);
+  assert.equal(
+    await groupIdFromCode(formatCode(KAT20_CODE).toLowerCase()),
+    KAT20_GROUP_ID,
+    'the formatted reading names the same group'
+  );
+  assert.deepEqual(
+    await open(await deriveGroupKey(KAT20_CODE), KAT20_SEALED),
+    { k: 'v2' },
+    'a change to the 600,000-iteration derivation must not open this frame'
+  );
+});
+
 test('the KDF cost is chosen by length and no other length gets a choice', () => {
   assert.equal(iterationsForLength(LEGACY_CODE_LENGTH), LEGACY_PBKDF2_ITERATIONS);
   assert.equal(iterationsForLength(CODE_LENGTH), PBKDF2_ITERATIONS);

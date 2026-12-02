@@ -27,6 +27,7 @@ const SHELL = [
   '/app.js?v=2',
   '/style.css?v=2',
   '/theme.js?v=2',
+  '/balance.js',
   '/calc.js',
   '/cache.js',
   '/charts.js',
@@ -286,7 +287,7 @@ test('API and WebSocket traffic is never intercepted', async () => {
   const api = await dispatch(worker, requestOf('/api/health'));
   assert.equal(api.intercepted, false);
 
-  const socket = await dispatch(worker, requestOf('/ws?room=abc', { headers: { upgrade: 'websocket' } }));
+  const socket = await dispatch(worker, requestOf('/api/ws?room=abc', { headers: { upgrade: 'websocket' } }));
   assert.equal(socket.intercepted, false);
 
   const workerScript = await dispatch(worker, requestOf('/sw.js'));
@@ -306,4 +307,40 @@ test('an opaque or failed response never replaces a cached copy', async () => {
   await dispatch(failed, requestOf('/calc.js'));
   await Promise.all([...failed.puts]);
   assert.equal(failed.puts.length, 0);
+});
+
+test('an uncached non-cacheable response is still handed to the caller', async () => {
+  const worker = loadWorker({
+    fetchImpl: async () => new Response('missing', { status: 404 })
+  });
+
+  const answer = await dispatch(worker, requestOf('/nope.js'));
+
+  assert.equal(answer.response.status, 404);
+  assert.equal(await answer.response.text(), 'missing');
+  assert.equal(worker.puts.length, 0);
+});
+
+test('a navigation caches by path, never by an invite query', async () => {
+  const worker = loadWorker({
+    fetchImpl: async () => new Response('<live>', { status: 200 })
+  });
+
+  const answer = await dispatch(
+    worker,
+    requestOf('/?c=ABCD-EFGH-JKMN-PQRS', { mode: 'navigate' })
+  );
+
+  await Promise.all(answer.waits);
+  assert.equal(worker.cacheEntries.at(-1).href, urlOf('/').href);
+});
+
+test('the shell precaches every static module the page imports', () => {
+  const app = readFileSync(join(PUBLIC, 'app.js'), 'utf8');
+  const imports = [...app.matchAll(/from\s+['"]\.\/([^'"]+\.js)['"]/g)].map((match) => `/${match[1]}`);
+
+  assert.ok(imports.length >= 5, `the scan must find the page's imports, found ${imports.length}`);
+  for (const file of imports) {
+    assert.ok(SHELL.includes(file), `${file} is imported by app.js and must be precached`);
+  }
 });

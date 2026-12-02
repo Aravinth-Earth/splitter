@@ -19,6 +19,7 @@ const SHELL = [
   '/app.js?v=2',
   '/style.css?v=2',
   '/theme.js?v=2',
+  '/balance.js',
   '/calc.js',
   '/cache.js',
   '/charts.js',
@@ -90,16 +91,18 @@ async function cacheFirst(request) {
 async function staleWhileRevalidate(event, request) {
   const cached = await cachedAsset(request);
   const refresh = fetch(request)
-    .then((response) => put(request, response))
-    .catch(() => {});
+    .then(async (response) => {
+      await put(request, response);
+      return response;
+    })
+    .catch(() => null);
 
   if (cached) {
-    event.waitUntil(refresh);
+    event.waitUntil(refresh.then(() => {}));
     return cached;
   }
 
-  await refresh;
-  const fetched = await caches.match(request);
+  const fetched = await refresh;
   return fetched ?? Response.error();
 }
 
@@ -109,16 +112,27 @@ async function navigation(event, request) {
     const response = await fetch(request);
     if (cacheable(response)) {
       const copy = response.clone();
+      /* Cache by path, never by the full URL: an old `?c=<code>` invite link must not write the
+         group code (the key) into Cache Storage as a cache key. */
+      const key = new URL(request.url);
+      key.search = '';
+      key.hash = '';
       event.waitUntil(
         caches
           .open(VERSION)
-          .then((cache) => cache.put(request, copy))
+          .then((cache) => cache.put(key.toString(), copy))
           .catch(() => {})
       );
     }
     return response;
   } catch {
-    const cached = (await caches.match(request)) ?? (await caches.match('/'));
+    const key = new URL(request.url);
+    key.search = '';
+    key.hash = '';
+    const cached =
+      (await caches.match(key.toString())) ??
+      (await caches.match(request)) ??
+      (await caches.match('/'));
     return cached ?? Response.error();
   }
 }
