@@ -13,7 +13,10 @@
     "test:e2e:prod": "E2E_ALLOW_PROD=1 playwright test --config playwright.config.mjs tests/e2e/prod.spec.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.52.0",
-    "wrangler": "^4.165.0"
+    "@playwright/test": "^1.65.2",
+    "wrangler": "^4.170.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }
