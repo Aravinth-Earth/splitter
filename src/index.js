@@ -15,11 +15,29 @@
 import { isGroupId, isId, isSealed } from './wire.js';
 
 const API_PREFIX = '/api';
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
-/* 'unsafe-inline' is needed by the pre-paint theme script in <head>; the page talks only to its
-   own origin, so connect-src stays 'self' (WebSocket connections to the same origin are covered
-   by connect-src). */
+/**
+ * The Cache-Control a static asset is served with.
+ *
+ * HTML and the service worker are the two responses a deploy has to be able to replace, so both
+ * are revalidated on every load. A URL carrying `?v=` names one exact version of a file and can be
+ * kept for a year; a plain asset URL is cached but revalidated, so a change lands on the next
+ * request. API responses never reach this function: they are answered above it with `no-store`.
+ *
+ * @param {string} pathname the request path, e.g. `/app.js`
+ * @param {boolean} hasVersion whether the URL carries a `v` query parameter
+ */
+export function cacheControlFor(pathname, hasVersion) {
+  if (pathname === '/' || pathname.endsWith('.html')) return 'no-cache';
+  if (pathname === '/sw.js') return 'no-cache';
+  if (hasVersion) return 'public, max-age=31536000, immutable';
+  return 'public, max-age=0, must-revalidate';
+}
+
+/* 'unsafe-inline' is needed by the generated 404 page's inline <style>; the page itself talks only
+   to its own origin, so connect-src stays 'self' (WebSocket connections to the same origin are
+   covered by connect-src). */
 const SECURITY_HEADERS = {
   'content-security-policy': [
     "default-src 'self'",
@@ -488,9 +506,9 @@ export default {
     }
 
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
-    if (!headers.has('cache-control')) {
-      headers.set('cache-control', 'public, max-age=0, must-revalidate');
-    }
+    /* The Worker owns the cache policy, not the ASSETS binding: one place decides what a deploy
+       may replace and what a repeat visit can keep without asking. */
+    headers.set('cache-control', cacheControlFor(url.pathname, url.searchParams.has('v')));
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,

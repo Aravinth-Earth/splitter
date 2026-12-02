@@ -546,7 +546,7 @@ test('create: the name, currency and my name land in the group view with no seco
   /* The header: what the group is called, the code as it is read aloud, and who I am in it. */
   assert.equal(page.text('group-name-display'), 'Goa trip', 'the typed name is trimmed and shown');
   const code = page.text('group-code');
-  assert.match(code, /^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/, `the code must read as XXXX-XXXX-XXXX-XXXX, got "${code}"`);
+  assert.match(code, /^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/, `the code must read as XXXX-XXXX-XXXX-XXXX-XXXX, got "${code}"`);
   assert.equal(code, formatCode(code.replace(/-/g, '')), 'the header shows the code in its formatted reading');
   assert.equal(page.text('role-line'), 'you are the organizer');
   assert.equal(page.text('who-line'), 'Asha', 'the header names you');
@@ -574,7 +574,7 @@ test('create: the name, currency and my name land in the group view with no seco
   assert.equal(page.text('expense-currency'), 'INR', 'the group carries the currency the form was left on');
 });
 
-test('create: the empty ledger names the three steps and the first expense is one tap away', async () => {
+test('create: the empty ledger is one line and the first expense is one tap away', async () => {
   const server = fakeServer();
   const page = openPage(server);
   pressCreate(page, { currency: 'EUR' });
@@ -582,13 +582,9 @@ test('create: the empty ledger names the three steps and the first expense is on
 
   const empty = page.element('empty-ledger');
   assert.equal(empty.hidden, false, 'a group with no expenses must say what to do next');
-  const steps = descendants(empty)
-    .filter((node) => node.tagName === 'LI')
-    .map((node) => node.textContent);
-  assert.equal(steps.length, 3, `the empty ledger explains three steps, got ${steps.length}`);
-  assert.match(steps[0], /Who paid/, 'the first step is who paid');
-  assert.match(steps[1], /Split how/, 'the second step is how it was split');
-  assert.match(steps[2], /Done/, 'the third step is the result');
+  assert.equal(page.text('empty-title'), 'No expenses yet');
+  const steps = descendants(empty).filter((node) => node.tagName === 'LI');
+  assert.equal(steps.length, 0, 'the empty state stays quiet instead of teaching three steps');
 
   /* "one tap away" is a control in the empty state itself, not only in the header. */
   const first = page.element('empty-add-expense');
@@ -598,36 +594,31 @@ test('create: the empty ledger names the three steps and the first expense is on
   assert.equal(page.text('expense-currency'), 'EUR', 'the sheet reads the currency the group was made with');
 });
 
-test('create: the code hint is one-time, and a copy or the first expense ends it', async () => {
+test('create: the invite card shares the code and no duplicate hint covers it', async () => {
   const server = fakeServer();
   const page = openPage(server);
   pressCreate(page);
   await until(() => !page.element('group-header').hidden, 'the group view');
 
   const hint = page.element('code-hint');
-  assert.equal(hint.hidden, false, 'the code is the key: the hint comes with the group');
-  assert.match(hint.textContent, /code is the key/i, 'the hint says what the code is');
-  assert.match(hint.textContent, /ask to join/i, 'and that holding it is enough to ask to join');
+  assert.equal(hint.hidden, true, 'the invite card is the one note; the old hint stays hidden');
 
   page.element('copy-code').click();
   await until(() => page.win.copied.length > 0, 'the copy');
   await settle();
   assert.equal(page.win.copied.at(-1), page.text('group-code'), 'the copy carries the code as it reads');
-  assert.equal(hint.hidden, true, 'the first copy ends the hint');
 
-  /* One-time: the group repainting does not bring it back. */
   const socket = page.sockets.instances.at(-1);
   socket.message({ t: 'here', ids: ['someone'] });
   await wait(20);
-  assert.equal(hint.hidden, true, 'the hint must not return once it is done');
+  assert.equal(hint.hidden, true, 'a repaint does not bring the duplicate hint back');
 
-  /* The other ending: the first expense. */
   const other = openPage(fakeServer());
   pressCreate(other);
   await until(() => !other.element('group-header').hidden, 'the second group view');
-  assert.equal(other.element('code-hint').hidden, false, 'a fresh group starts with the hint');
+  assert.equal(other.element('code-hint').hidden, true, 'a fresh group starts without the duplicate hint');
   other.element('empty-add-expense').click();
-  assert.equal(other.element('code-hint').hidden, true, 'the first expense ends the hint too');
+  assert.equal(other.element('expense-panel').hidden, false, 'the first expense still opens the sheet');
 });
 
 test('create: with 25 groups live the 26th is refused and nothing is created', async () => {

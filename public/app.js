@@ -59,6 +59,7 @@ import {
   parseAmount,
   parseCustomAmount,
   settlementAad,
+  settleUpSummaryText,
   splitFor,
   validateDate,
   validateDescription,
@@ -422,7 +423,7 @@ export function codeFromInput(input) {
   try {
     return { ok: true, code: normalizeCode(value) };
   } catch {
-    return { ok: false, message: 'A group code is 16 characters. Check it and try again.' };
+    return { ok: false, message: 'A group code is 16 or 20 characters. Check it and try again.' };
   }
 }
 
@@ -522,9 +523,19 @@ export function init(doc = document, win = window) {
   const emptyLedger = doc.getElementById('empty-ledger');
   const ledgerPanel = doc.getElementById('ledger');
   const ledgerList = doc.getElementById('ledger-list');
+  const ledgerSearch = doc.getElementById('ledger-search');
+  const ledgerSort = doc.getElementById('ledger-sort');
+  const ledgerCount = doc.getElementById('ledger-count');
   const balancesPanel = doc.getElementById('balances');
+  const groupSummary = doc.getElementById('group-summary');
+  const summaryTotal = doc.getElementById('summary-total');
+  const summaryNet = doc.getElementById('summary-net');
+  const summaryPeople = doc.getElementById('summary-people');
+  const summaryRecords = doc.getElementById('summary-records');
   const balanceList = doc.getElementById('balance-list');
   const transferList = doc.getElementById('transfer-list');
+  const copySettleSummaryButton = doc.getElementById('copy-settle-summary');
+  const settleCopyStatus = doc.getElementById('settle-copy-status');
   const settleNote = doc.getElementById('settle-note');
   const chartsPanel = doc.getElementById('charts');
   const chartHost = doc.getElementById('chart-host');
@@ -546,9 +557,10 @@ export function init(doc = document, win = window) {
   const settleFrom = doc.getElementById('settle-from');
   const settleTo = doc.getElementById('settle-to');
   const settleAmount = doc.getElementById('settle-amount');
+  const settleCurrency = doc.getElementById('settle-currency');
   const settleDate = doc.getElementById('settle-date');
   const settleTime = doc.getElementById('settle-time');
-  const settleNoteInput = doc.getElementById('settle-note');
+  const settleNoteInput = doc.getElementById('settle-note-input');
   const settleError = doc.getElementById('settle-error');
   const settleSave = doc.getElementById('settle-save');
   const settleCancel = doc.getElementById('settle-cancel');
@@ -576,6 +588,7 @@ export function init(doc = document, win = window) {
   const expenseError = doc.getElementById('expense-error');
   const expenseSave = doc.getElementById('expense-save');
   const expenseCancel = doc.getElementById('expense-cancel');
+  const sheetBackdrop = doc.getElementById('sheet-backdrop');
 
   const joinPanel = doc.getElementById('join-panel');
   const joinForm = doc.getElementById('join-form');
@@ -642,6 +655,11 @@ export function init(doc = document, win = window) {
   let guardGroupId = null;
   let expenseSheetOpen = false;
   let expenseSheetOpener = null;
+  let settleSheetOpener = null;
+  let ledgerQuery = '';
+  let ledgerOrder = 'newest';
+  let lastTransfers = [];
+  let lastBalanceNames = new Map();
   let expenseDraftId = null;
   let pendingExpenseId = null;
   let pendingExpenseEdit = false;
@@ -736,6 +754,14 @@ export function init(doc = document, win = window) {
     updatePreview();
     updatePayerTotal();
   });
+  ledgerSearch?.addEventListener('input', () => {
+    ledgerQuery = ledgerSearch.value;
+    renderLedger();
+  });
+  ledgerSort?.addEventListener('change', () => {
+    ledgerOrder = ledgerSort.value === 'oldest' ? 'oldest' : 'newest';
+    renderLedger();
+  });
   chartModes.forEach((radio) => radio.addEventListener('change', renderCharts));
   exportButton.addEventListener('click', downloadExport);
   leaveGroupButton.addEventListener('click', () => openLifecycle('leave'));
@@ -771,6 +797,9 @@ export function init(doc = document, win = window) {
   addAnotherPayerButton.addEventListener('click', () => addPayerRow());
   payerRows.addEventListener('input', updatePayerTotal);
   recordPaymentButton.addEventListener('click', () => openSettlement(null));
+  copySettleSummaryButton?.addEventListener('click', () => {
+    void copySettleSummary();
+  });
   settlementForm.addEventListener('submit', (event) => {
     void saveSettlement(event);
   });
@@ -1045,6 +1074,8 @@ export function init(doc = document, win = window) {
     selfName = displayName || 'You';
     groupRole = role;
     groupCurrency = normalizeCurrency(currency);
+    if (expenseCurrency) expenseCurrency.textContent = groupCurrency;
+    if (settleCurrency) settleCurrency.textContent = groupCurrency;
     members = new Map();
     removedMembers = new Set();
     leftMembers = new Set();
@@ -1058,7 +1089,6 @@ export function init(doc = document, win = window) {
     savingExpense = false;
     closeExpenseSheet();
     closeSettlementSheet();
-    renderLedger();
     exportPanel.hidden = false;
     exportStatus.textContent = '';
     pendingCount.hidden = true;
@@ -1092,13 +1122,16 @@ export function init(doc = document, win = window) {
     rosterEmpty.textContent = 'No one is waiting.';
     copyStatus.textContent = '';
     hideFallback();
-    codeHint.hidden = false;
+    codeHint.hidden = true;
 
     createPanel.hidden = true;
     joinPanel.hidden = true;
     waitingPanel.hidden = true;
     groupHeader.hidden = false;
+    groupSummary.hidden = false;
+    if (settleCopyStatus) settleCopyStatus.textContent = '';
     emptyLedger.hidden = false;
+    renderLedger();
     renderConnectionChip();
 
     /* The hint is a one-time note: a copy dismisses it, and so does anything else done in the
@@ -1197,6 +1230,7 @@ export function init(doc = document, win = window) {
     chartsPanel.hidden = true;
     exportPanel.hidden = true;
     offlineBanner.hidden = true;
+    groupSummary.hidden = true;
     pendingPresence = null;
     resetImport();
     createPanel.hidden = true;
@@ -1233,6 +1267,7 @@ export function init(doc = document, win = window) {
     chartsPanel.hidden = true;
     exportPanel.hidden = true;
     offlineBanner.hidden = true;
+    groupSummary.hidden = true;
     pendingPresence = null;
     resetImport();
     joinPanel.hidden = true;
@@ -1257,6 +1292,7 @@ export function init(doc = document, win = window) {
     chartsPanel.hidden = true;
     exportPanel.hidden = true;
     offlineBanner.hidden = true;
+    groupSummary.hidden = true;
     pendingPresence = null;
     resetImport();
     waitingPanel.hidden = false;
@@ -2164,6 +2200,8 @@ export function init(doc = document, win = window) {
       } catch {
         /* the selected currency stays the fallback */
       }
+      if (expenseCurrency) expenseCurrency.textContent = groupCurrency;
+      if (settleCurrency) settleCurrency.textContent = groupCurrency;
     }
 
     if (guardGroupId !== groupIdValue) {
@@ -2243,22 +2281,55 @@ export function init(doc = document, win = window) {
     }
   }
 
+  function ledgerPayerNames(record) {
+    const value = record.value;
+    const payers = Array.isArray(value?.paidBy)
+      ? value.paidBy
+      : [{ memberId: value?.paidBy }];
+    return payers.map((entry) => memberLabel(entry.memberId)).join(' ');
+  }
+
+  function ledgerSearchText(record) {
+    const value = record.value ?? {};
+    return `${value.description ?? ''} ${value.note ?? ''} ${ledgerPayerNames(record)}`.toLowerCase();
+  }
+
+  function ledgerTime(record) {
+    const value = record.value ?? {};
+    const date = typeof value.date === 'string' ? value.date : '';
+    const time = typeof value.time === 'string' ? value.time : '';
+    return `${date}T${time}`;
+  }
+
   function renderLedger() {
-    const rows = [...ledger.values()]
-      .filter((record) => record.pending || record.value?.kind !== 'settlement')
-      .sort(
-      (left, right) => (left.at ?? 0) - (right.at ?? 0) || (left.id < right.id ? -1 : 1)
+    const allRows = [...ledger.values()].filter(
+      (record) => record.pending || record.value?.kind !== 'settlement'
     );
+    const query = ledgerQuery.trim().toLowerCase();
+    const filtered = query ? allRows.filter((record) => ledgerSearchText(record).includes(query)) : allRows;
+    const dir = ledgerOrder === 'oldest' ? 1 : -1;
+    const rows = filtered.sort((left, right) => {
+      const timeDiff = ledgerTime(left) < ledgerTime(right) ? -1 : ledgerTime(left) > ledgerTime(right) ? 1 : 0;
+      if (timeDiff !== 0) return timeDiff * dir;
+      const atDiff = (left.at ?? 0) - (right.at ?? 0);
+      if (atDiff !== 0) return atDiff * dir;
+      return (left.id < right.id ? -1 : left.id > right.id ? 1 : 0) * dir;
+    });
 
     disarmDelete();
     if (groupHeader.hidden) {
       ledgerList.textContent = '';
       ledgerPanel.hidden = true;
       balancesPanel.hidden = true;
+      if (ledgerCount) ledgerCount.textContent = '';
       return;
     }
-    ledgerPanel.hidden = rows.length === 0;
-    emptyLedger.hidden = rows.length !== 0;
+    ledgerPanel.hidden = allRows.length === 0;
+    emptyLedger.hidden = allRows.length !== 0;
+    const totalPaise = filtered.reduce((sum, record) => sum + (record.value?.amountPaise ?? 0), 0);
+    if (ledgerCount) {
+      ledgerCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'expense' : 'expenses'} · ${formatPaise(totalPaise, groupCurrency)}`;
+    }
 
     /* Rows are keyed by record id and patched where a value moved. This runs on every frame, and
        replacing the list would drop the pointer's hover, the armed Delete and the reader's place;
@@ -2400,9 +2471,33 @@ export function init(doc = document, win = window) {
     });
   }
 
+  function renderGroupSummary({ expenses, settlements, referenced }) {
+    if (groupHeader.hidden) {
+      groupSummary.hidden = true;
+      return;
+    }
+    groupSummary.hidden = false;
+    const totalPaise = expenses.reduce((sum, expense) => sum + expense.amountPaise, 0);
+    const net = lastBalances[selfId] ?? 0;
+    summaryTotal.textContent = formatPaise(totalPaise, groupCurrency);
+    summaryNet.classList.remove('owed', 'owes');
+    if (net > 0) {
+      summaryNet.classList.add('owed');
+      summaryNet.textContent = `is owed ${formatPaise(net, groupCurrency)}`;
+    } else if (net < 0) {
+      summaryNet.classList.add('owes');
+      summaryNet.textContent = `owes ${formatPaise(-net, groupCurrency)}`;
+    } else {
+      summaryNet.textContent = 'settled';
+    }
+    summaryPeople.textContent = String(referenced.size);
+    summaryRecords.textContent = String(expenses.length + settlements.length);
+  }
+
   function renderBalances() {
     if (groupHeader.hidden) {
       balancesPanel.hidden = true;
+      groupSummary.hidden = true;
       return;
     }
 
@@ -2447,7 +2542,10 @@ export function init(doc = document, win = window) {
     const contributions = ledgerContributions([...referenced], expenses, settlements);
     const transfers = attribute(proposal.transfers, contributions);
     lastBalances = map;
-    const names = new Map([...members.keys()].map((id) => [id, memberLabel(id)]));
+    lastTransfers = transfers;
+    const names = new Map([...referenced].map((id) => [id, memberLabel(id)]));
+    lastBalanceNames = names;
+    renderGroupSummary({ expenses, settlements, referenced });
 
     balanceList.textContent = '';
     const ordered = Object.entries(map).sort(
@@ -2457,7 +2555,8 @@ export function init(doc = document, win = window) {
     for (const [id, paise] of ordered) {
       const row = doc.createElement('li');
       const name = doc.createElement('span');
-      name.textContent = names.get(id) || 'Someone';
+      const base = names.get(id) || 'Someone';
+      name.textContent = id === selfId ? `${base} (You)` : base;
       const value = doc.createElement('span');
       if (paise > 0) {
         value.className = 'owed';
@@ -2685,7 +2784,7 @@ export function init(doc = document, win = window) {
     addAnotherWrap.hidden = false;
     payerRows.textContent = '';
 
-    const amount = parseAmount(expenseAmount.value);
+    const amount = parseAmount(expenseAmount.value, groupCurrency);
     addPayerRow(expensePayer.value, amount.ok ? amount.paise : 0);
     addPayerRow();
   }
@@ -2710,7 +2809,7 @@ export function init(doc = document, win = window) {
     }
     payerTotal.hidden = false;
 
-    const amount = parseAmount(expenseAmount.value);
+    const amount = parseAmount(expenseAmount.value, groupCurrency);
     if (!amount.ok) {
       payerTotal.textContent = 'Enter the amount first.';
       return;
@@ -2718,7 +2817,7 @@ export function init(doc = document, win = window) {
 
     let sum = 0;
     for (const row of payerRows.querySelectorAll('.payer-row')) {
-      const parsed = parseCustomAmount(row.querySelector('input').value);
+      const parsed = parseCustomAmount(row.querySelector('input').value, groupCurrency);
       if (!parsed.ok) {
         payerTotal.textContent = parsed.message;
         return;
@@ -2816,7 +2915,7 @@ export function init(doc = document, win = window) {
   }
 
   function currentSplit() {
-    const amount = parseAmount(expenseAmount.value);
+    const amount = parseAmount(expenseAmount.value, groupCurrency);
     if (!amount.ok) return { ok: false, message: amount.message };
 
     const entries = splitMembers();
@@ -2827,14 +2926,15 @@ export function init(doc = document, win = window) {
       return splitFor({
         mode,
         amountPaise: amount.paise,
-        memberIds: entries.map(([id]) => id)
+        memberIds: entries.map(([id]) => id),
+        currency: groupCurrency
       });
     }
     if (mode === 'chosen') {
       const chosenIds = [...splitInputs.querySelectorAll('input[type="checkbox"]:checked')].map(
         (input) => input.dataset.memberId
       );
-      return splitFor({ mode, amountPaise: amount.paise, chosenIds });
+      return splitFor({ mode, amountPaise: amount.paise, chosenIds, currency: groupCurrency });
     }
 
     if (mode === 'shares') {
@@ -2844,23 +2944,23 @@ export function init(doc = document, win = window) {
         shareWeights[input.dataset.memberId] =
           Number.isInteger(value) && value >= 0 ? value : Number.NaN;
       }
-      return splitFor({ mode, amountPaise: amount.paise, shareWeights });
+      return splitFor({ mode, amountPaise: amount.paise, shareWeights, currency: groupCurrency });
     }
     if (mode === 'custom') {
       const amounts = {};
       for (const input of splitInputs.querySelectorAll('input[data-amount]')) {
-        const parsed = parseCustomAmount(input.value);
+        const parsed = parseCustomAmount(input.value, groupCurrency);
         if (!parsed.ok) return { ok: false, message: parsed.message };
         amounts[input.dataset.memberId] = parsed.paise;
       }
-      return splitFor({ mode, amountPaise: amount.paise, amounts });
+      return splitFor({ mode, amountPaise: amount.paise, amounts, currency: groupCurrency });
     }
 
     const percentages = {};
     for (const input of splitInputs.querySelectorAll('input[data-percent]')) {
       percentages[input.dataset.memberId] = Number(input.value);
     }
-    return splitFor({ mode, amountPaise: amount.paise, percentages });
+    return splitFor({ mode, amountPaise: amount.paise, percentages, currency: groupCurrency });
   }
 
   function updatePreview() {
@@ -2877,7 +2977,8 @@ export function init(doc = document, win = window) {
     for (const [id, paise] of Object.entries(split.shares)) {
       const row = doc.createElement('li');
       const name = doc.createElement('span');
-      name.textContent = names.get(id) || 'Someone';
+      const base = names.get(id) || 'Someone';
+      name.textContent = id === selfId ? `${base} (You)` : base;
       const amount = doc.createElement('span');
       amount.textContent = formatPaise(paise, groupCurrency);
       row.append(name, amount);
@@ -2890,6 +2991,68 @@ export function init(doc = document, win = window) {
     } ${Object.keys(split.shares).length === 1 ? 'person' : 'people'}.`;
   }
 
+  function activeSheetPanel() {
+    if (!expensePanel.hidden) return expensePanel;
+    if (!settlementPanel.hidden) return settlementPanel;
+    return null;
+  }
+
+  function syncSheetBackdrop() {
+    if (!sheetBackdrop) return;
+    sheetBackdrop.hidden = !activeSheetPanel();
+  }
+
+  function closeActiveSheet() {
+    if (!expensePanel.hidden) {
+      closeExpenseSheet();
+      return;
+    }
+    if (!settlementPanel.hidden) closeSettlementSheet();
+  }
+
+  function sheetFocusables(panel) {
+    return [...panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]')].filter(
+      (node) =>
+        !node.hidden &&
+        !node.disabled &&
+        node.getAttribute?.('aria-hidden') !== 'true' &&
+        node.tabIndex !== -1
+    );
+  }
+
+  function onSheetKeydown(event) {
+    const panel = activeSheetPanel();
+    if (!panel) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeActiveSheet();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusables = sheetFocusables(panel);
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = doc.activeElement;
+    if (event.shiftKey) {
+      if (active === first || !panel.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+      return;
+    }
+    if (active === last || !panel.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  sheetBackdrop?.addEventListener('click', closeActiveSheet);
+  if (typeof win.addEventListener === 'function') win.addEventListener('keydown', onSheetKeydown);
+
   function openExpenseSheet(record = null) {
     if (!group || record?.deleted) return;
 
@@ -2901,7 +3064,7 @@ export function init(doc = document, win = window) {
       const opener = doc.activeElement;
       expenseSheetOpener = opener && opener !== doc.body ? opener : null;
     }
-    closeSettlementSheet();
+    closeSettlementSheet({ focus: false });
     expenseSheetOpen = true;
     editingExpense = record;
     editingBaseValue = record ? record.value : null;
@@ -2953,13 +3116,15 @@ export function init(doc = document, win = window) {
     }
     renderSplit();
     expensePanel.hidden = false;
+    syncSheetBackdrop();
     expenseDescription.focus();
   }
 
-  function closeExpenseSheet() {
+  function closeExpenseSheet({ focus = true } = {}) {
     const wasOpen = expenseSheetOpen;
     expenseSheetOpen = false;
     expensePanel.hidden = true;
+    syncSheetBackdrop();
     expenseError.hidden = true;
     expenseError.textContent = '';
     pendingExpenseId = null;
@@ -2989,7 +3154,7 @@ export function init(doc = document, win = window) {
     renderLedger();
     const opener = expenseSheetOpener;
     expenseSheetOpener = null;
-    if (!wasOpen) return;
+    if (!focus || !wasOpen || groupHeader.hidden) return;
     const target = opener?.isConnected !== false && typeof opener?.focus === 'function'
       ? opener
       : addExpenseButton;
@@ -3022,7 +3187,11 @@ export function init(doc = document, win = window) {
 
   function openSettlement(transfer = null) {
     if (!group) return;
-    closeExpenseSheet();
+    const opener = doc.activeElement;
+    if (settlementPanel.hidden) {
+      settleSheetOpener = opener && opener !== doc.body ? opener : null;
+    }
+    closeExpenseSheet({ focus: false });
     const people = settlementPeople();
     if (people.length < 2) {
       setStatus('A payment needs two people in the group.');
@@ -3041,6 +3210,7 @@ export function init(doc = document, win = window) {
     settleDate.value = todayDate();
     settleTime.value = nowTime();
     settleNoteInput.value = '';
+    if (settleCurrency) settleCurrency.textContent = groupCurrency;
 
     const from = transfer?.from ?? selfId ?? people[0].id;
     const to = transfer?.to ?? people.find((person) => person.id !== from)?.id ?? people[0].id;
@@ -3048,11 +3218,14 @@ export function init(doc = document, win = window) {
     fillPeople(settleTo, people, to);
 
     settlementPanel.hidden = false;
+    syncSheetBackdrop();
     settleAmount.focus();
   }
 
-  function closeSettlementSheet() {
+  function closeSettlementSheet({ focus = true } = {}) {
+    const wasOpen = !settlementPanel.hidden;
     settlementPanel.hidden = true;
+    syncSheetBackdrop();
     settleError.hidden = true;
     settleError.textContent = '';
     pendingSettlementId = null;
@@ -3062,6 +3235,13 @@ export function init(doc = document, win = window) {
     settleSave.textContent = 'Record payment';
     settleAmount.value = '';
     settleNoteInput.value = '';
+    const opener = settleSheetOpener;
+    settleSheetOpener = null;
+    if (!focus || !wasOpen || groupHeader.hidden) return;
+    const target = opener?.isConnected !== false && typeof opener?.focus === 'function'
+      ? opener
+      : recordPaymentButton;
+    target?.focus?.();
   }
 
   async function saveSettlement(event) {
@@ -3076,7 +3256,7 @@ export function init(doc = document, win = window) {
     if (settleFrom.value === settleTo.value) {
       return settleFailure('A payment needs two different people.', settleTo);
     }
-    const amount = parseAmount(settleAmount.value);
+    const amount = parseAmount(settleAmount.value, groupCurrency);
     if (!amount.ok) return settleFailure(amount.message, settleAmount);
     const date = validateDate(settleDate.value);
     if (!date.ok) return settleFailure(date.message, settleDate);
@@ -3133,7 +3313,7 @@ export function init(doc = document, win = window) {
     expenseError.hidden = true;
     const description = validateDescription(expenseDescription.value);
     if (!description.ok) return expenseFailure(description.message, expenseDescription);
-    const amount = parseAmount(expenseAmount.value);
+    const amount = parseAmount(expenseAmount.value, groupCurrency);
     if (!amount.ok) return expenseFailure(amount.message, expenseAmount);
     const date = validateDate(expenseDate.value);
     if (!date.ok) return expenseFailure(date.message, expenseDate);
@@ -3156,7 +3336,7 @@ export function init(doc = document, win = window) {
           return expenseFailure('Each payer can appear only once.', select);
         }
         seen.add(select.value);
-        const parsed = parseCustomAmount(input.value);
+        const parsed = parseCustomAmount(input.value, groupCurrency);
         if (!parsed.ok) return expenseFailure(parsed.message, input);
         if (parsed.paise <= 0) {
           return expenseFailure('Every payer needs an amount above zero.', input);
@@ -4255,6 +4435,37 @@ export function init(doc = document, win = window) {
     }
     setStatus(done);
     hideHint();
+  }
+
+  async function copySettleSummary() {
+    if (settleCopyStatus) settleCopyStatus.textContent = '';
+    const text = settleUpSummaryText({
+      groupName: group?.name ?? '',
+      currency: groupCurrency,
+      transfers: lastTransfers,
+      names: lastBalanceNames,
+      selfId
+    });
+
+    const share = win.navigator?.share;
+    if (typeof share === 'function') {
+      try {
+        await share.call(win.navigator, { text });
+        if (settleCopyStatus) settleCopyStatus.textContent = 'Settle-up summary shared.';
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+
+    const copied = await writeClipboardText(win, text);
+    if (copied) {
+      if (settleCopyStatus) settleCopyStatus.textContent = 'Settle-up summary copied.';
+      return;
+    }
+
+    showFallback(text);
+    if (settleCopyStatus) settleCopyStatus.textContent = 'Copy it from here.';
   }
 
   /** Use the phone's share sheet for the link when there is one, otherwise copy it. */

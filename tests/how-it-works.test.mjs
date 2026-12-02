@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pageSource = readFileSync(join(root, 'public', 'index.html'), 'utf8');
+const docsSource = readFileSync(join(root, 'public', 'docs.html'), 'utf8');
 const shellSource = readFileSync(join(root, 'public', 'sw.js'), 'utf8');
 
 /* --------------------------------------------------------------- reading html */
@@ -88,7 +89,7 @@ function listItems(source, id) {
   return [...list.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((match) => match[1]);
 }
 
-const panel = sectionSource(pageSource, 'how-it-works');
+const panel = sectionSource(docsSource, 'how-it-works');
 
 /* ------------------------------------------------------------- the four facts */
 
@@ -186,8 +187,8 @@ test('the panel is reachable from the landing form and from the group screen', (
   assert.ok(group, 'the page must still carry the group screen');
 
   const linkIn = (source, where) => {
-    const links = [...source.matchAll(/<a\b[^>]*href="#how-it-works"[^>]*>([\s\S]*?)<\/a>/gi)];
-    assert.equal(links.length, 1, `${where} must offer exactly one link to the panel, found ${links.length}`);
+    const links = [...source.matchAll(/<a\b[^>]*href="docs\.html"[^>]*>([\s\S]*?)<\/a>/gi)];
+    assert.equal(links.length, 1, `${where} must offer exactly one link to the docs page, found ${links.length}`);
     assert.ok(readableText(links[0][1]).length > 0, `${where} link must have a label`);
     assert.match(readableText(links[0][1]).toLowerCase(), /how this works/, `${where} link must say what it opens`);
   };
@@ -206,7 +207,8 @@ test('the panel needs no script and no network to be read', () => {
      the panel in it. */
   const shell = shellSource.match(/const SHELL = \[([\s\S]*?)\];/);
   assert.ok(shell, 'sw.js must declare the shell it keeps');
-  assert.match(shell[1], /(^|[\s,])'\/'/, "the shell must cache the page itself, so the panel arrives with it");
+  assert.match(shell[1], /(^|[\s,])'\/'/, 'the shell must cache the app page');
+  assert.match(shell[1], /'\/docs\.html'/, 'the docs page must be readable offline too');
 });
 
 test('the panel is not a modal and does not take focus on load', () => {
@@ -240,15 +242,10 @@ test('no sentence on the page claims the app sends nothing', () => {
 });
 
 test('the display name is described as sealed, not as never sent', () => {
-  /* The name travels inside a sealed blob, so "not sent to the server" would be false. "Not sent
-     as text" is the true sentence — but a substring scan cannot tell the two apart, so this test
-     reads what follows the phrase and demands the qualifier. */
+  /* The name travels inside a sealed blob, so a bare "not sent to the server" would be false.
+     The page now says it is sealed and, where it uses the short form, "not sent as text". */
   const flat = pageSource.toLowerCase().replace(/\s+/g, ' ');
-  const occurrences = [...flat.matchAll(/it is not sent to the server([^.<]*)/g)].map((match) => match[1].trim());
-  assert.ok(occurrences.length >= 1, 'the page must still say how the name is kept out of reach');
-  for (const rest of occurrences) {
-    assert.match(rest, /^as text/i, `"it is not sent to the server ${rest}" denies a request the page does make`);
-  }
+  assert.equal(flat.includes('not sent to the server'), false, 'a bare denial would be a lie');
 
   const hintFor = (id) => flatten(new RegExp(`<p\\b[^>]*id="${id}"[^>]*>([\\s\\S]*?)</p>`, 'i').exec(pageSource)?.[1] ?? '');
   assert.match(hintFor('display-name-help'), /sealed|as text/, 'the create form must say how the name travels');

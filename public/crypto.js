@@ -1,8 +1,9 @@
 /**
  * Splitter — the one module that turns a group code into a key.
  *
- * A group code is 16 Crockford base32 characters and it is the secret: it is stretched with
+ * A group code is Crockford base32 characters and it is the secret: it is stretched with
  * PBKDF2-SHA256 into an AES-256-GCM key, and only a hash of the code ever reaches the server.
+ * New groups carry 20 characters; codes already in the wild carry 16 and must keep opening.
  * Every derivation is domain-separated with an `sp1:` label, so a hash of the code, a key salt
  * and a member id can never be confused with one another.
  *
@@ -21,9 +22,30 @@ export const LABELS = Object.freeze({
 
 /* Crockford base32: no I, L, O or U, so a code read off a screen cannot be mistyped. */
 export const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-export const CODE_LENGTH = 16;
+/* New groups. 20 symbols over 32 carry 100 bits; 16 symbols, the legacy length, carry 80. */
+export const CODE_LENGTH = 20;
+export const LEGACY_CODE_LENGTH = 16;
+export const SUPPORTED_CODE_LENGTHS = Object.freeze([LEGACY_CODE_LENGTH, CODE_LENGTH]);
 export const CODE_GROUP = 4;
-export const PBKDF2_ITERATIONS = 210_000;
+/*
+ * Post-quantum rationale
+ *
+ * AES-256-GCM stays: a 256-bit key is understood to keep roughly 128-bit security against a
+ * quantum search, so the cipher is not the limiting factor. The group code is: it is the shared
+ * secret, and whoever holds the server's group-id hash can only try codes offline, one PBKDF2
+ * derivation per guess. New groups therefore move from 80 bits (16 symbols) to 100 bits
+ * (20 symbols) and from 210,000 to 600,000 PBKDF2-SHA256 iterations. That is the new floor and a
+ * deliberate margin for the next several decades.
+ *
+ * There is no ML-KEM or other KEM here on purpose: every member already shares the group code, so
+ * this is symmetric key stretching, not a public-key exchange. A KEM would add wire format,
+ * storage and rotation surface without removing the code as the secret.
+ *
+ * The old length keeps its old cost. A code is never re-stretched under a different count, because
+ * that would derive a different key and make an existing group unreadable.
+ */
+export const PBKDF2_ITERATIONS = 600_000;
+export const LEGACY_PBKDF2_ITERATIONS = 210_000;
 export const KEY_BITS = 256;
 export const IV_BYTES = 12;
 export const ID_BYTES = 16;
@@ -71,7 +93,7 @@ async function sha256(text) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 }
 
-/** A fresh 16-character code, uniform over the 32 symbols. */
+/** A fresh 20-character code, uniform over the 32 symbols. */
 export function generateCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
   let code = '';
@@ -84,7 +106,8 @@ export function generateCode() {
  * Fold what a person typed into the canonical form, or refuse it.
  *
  * Case, spaces and dashes carry no meaning; I and L read as 1, O as 0 and U as V, which is the
- * Crockford reading. A length or a character outside the alphabet throws instead of silently
+ * Crockford reading. Both the legacy 16-character length and the new 20-character length are
+ * accepted; any other length, or a character outside the alphabet, throws instead of silently
  * deriving a key for a group that is not the one the person meant.
  */
 export function normalizeCode(input) {
@@ -98,7 +121,7 @@ export function normalizeCode(input) {
      checked on the typed characters, before any fold can add one. */
   if (upper.length !== stripped.length) {
     throw new Error(
-      `splitter: a group code is ${CODE_LENGTH} characters; a character in the input changes length when upper-cased`
+      `splitter: a group code is ${LEGACY_CODE_LENGTH} or ${CODE_LENGTH} characters; a character in the input changes length when upper-cased`
     );
   }
 
@@ -107,8 +130,10 @@ export function normalizeCode(input) {
     .replace(/O/g, '0')
     .replace(/U/g, 'V');
 
-  if (folded.length !== CODE_LENGTH) {
-    throw new Error(`splitter: a group code is ${CODE_LENGTH} characters, got ${folded.length}`);
+  if (!SUPPORTED_CODE_LENGTHS.includes(folded.length)) {
+    throw new Error(
+      `splitter: a group code is ${LEGACY_CODE_LENGTH} or ${CODE_LENGTH} characters, got ${folded.length}`
+    );
   }
   for (const character of folded) {
     if (!ALPHABET.includes(character)) {
@@ -118,7 +143,7 @@ export function normalizeCode(input) {
   return folded;
 }
 
-/** The canonical code in the four groups a person reads aloud. */
+/** The canonical code in the blocks of four a person reads aloud (four legacy, five new). */
 export function formatCode(input) {
   const code = normalizeCode(input);
   const groups = [];
@@ -135,9 +160,31 @@ export async function groupIdFromCode(input) {
 }
 
 /**
+ * The KDF cost for a normalized code length, as a pure function so the choice can be pinned in a
+ * test without deriving a key. 16 is the legacy length and keeps 210,000 iterations: an existing
+ * group was sealed under that key and must never be re-derived under another count. 20 is the new
+ * length and gets 600,000. Any other length throws instead of silently picking a cost.
+ */
+export function iterationsForLength(length) {
+  switch (length) {
+    case LEGACY_CODE_LENGTH:
+      return LEGACY_PBKDF2_ITERATIONS;
+    case CODE_LENGTH:
+      return PBKDF2_ITERATIONS;
+    default:
+      throw new Error(
+        `splitter: a group code is ${LEGACY_CODE_LENGTH} or ${CODE_LENGTH} characters, got ${length}`
+      );
+  }
+}
+
+/**
  * The group's AES-256-GCM key. Non-extractable: it exists to seal and open, never as bytes.
  * The salt is sha256(`sp1:key:` + the group id), so it is deterministic per group, names the
  * group the key belongs to and carries no secret the server does not already have.
+ *
+ * Nothing about the derivation changes with the length except the iteration count. For a
+ * 16-character code that means the exact bytes every existing group already derives.
  */
 export async function deriveGroupKey(input) {
   const code = normalizeCode(input);
@@ -147,7 +194,7 @@ export async function deriveGroupKey(input) {
   ]);
 
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt, iterations: iterationsForLength(code.length), hash: 'SHA-256' },
     material,
     { name: 'AES-GCM', length: KEY_BITS },
     false,

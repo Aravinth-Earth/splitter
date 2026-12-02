@@ -21,7 +21,8 @@ const REV_KEY = 'splitter:revs';
 
 const GROUP_ID = /^[0-9a-f]{64}$/;
 const ID = /^[A-Za-z0-9_-]{22}$/;
-const CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
+/* Legacy 16-character codes and new 20-character codes both come back after a reload. */
+const CODE = /^(?:[0-9A-HJKMNP-TV-Z]{16}|[0-9A-HJKMNP-TV-Z]{20})$/;
 
 function read(storage, key) {
   if (!storage) return {};

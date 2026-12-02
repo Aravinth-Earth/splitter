@@ -273,6 +273,14 @@ test('the invite link carries the code in the fragment', () => {
     '#code=ABCD-EFGH-JKMN-PQRS',
     'a fragment is the one part of a URL a browser does not send to the server'
   );
+
+  /* A new 20-character code takes five blocks and still lives only in the fragment. */
+  const modern = 'ABCDEFGHJKMNPQRSTVWX';
+  assert.equal(formatCode(modern), 'ABCD-EFGH-JKMN-PQRS-TVWX');
+  assert.equal(
+    inviteLink('https://expense-splitter.332321.xyz/', modern),
+    'https://expense-splitter.332321.xyz/#code=ABCD-EFGH-JKMN-PQRS-TVWX'
+  );
 });
 
 /* ------------------------------------------------------------------- sharing */
@@ -356,25 +364,40 @@ test('a browser with no clipboard API returns false', async () => {
 
 /* -------------------------------------------------------------------- joining */
 
-test('a code is read from a typed string or a pasted invite link', () => {
-  const canonical = 'ABCDEFGHJKMNPQRS';
+test('a code is read from a typed string or a pasted invite link at both lengths', () => {
+  const legacy = 'ABCDEFGHJKMNPQRS';
+  const modern = 'ABCDEFGHJKMNPQRSTVWX';
 
-  for (const input of [
-    'abcdefghjkmnpqrs',
-    'ABCD EFGH-JKMN PQRS',
-    'https://expense-splitter.332321.xyz/#code=abcd-efgh-jkmn-pqrs',
-    'https://expense-splitter.332321.xyz/?c=ABCD-EFGH-JKMN-PQRS&from=chat',
-    '#code=ABCD-EFGH-JKMN-PQRS'
+  for (const [input, expected] of [
+    ['abcdefghjkmnpqrs', legacy],
+    ['ABCD EFGH-JKMN PQRS', legacy],
+    ['https://expense-splitter.332321.xyz/#code=abcd-efgh-jkmn-pqrs', legacy],
+    ['https://expense-splitter.332321.xyz/?c=ABCD-EFGH-JKMN-PQRS&from=chat', legacy],
+    ['#code=ABCD-EFGH-JKMN-PQRS', legacy],
+    ['abcdefghjkmnpqrstvwx', modern],
+    ['ABCD EFGH JKMN PQRS TVWX', modern],
+    ['ABCD-EFGH-JKMN-PQRS-TVWX', modern],
+    ['https://expense-splitter.332321.xyz/#code=abcd-efgh-jkmn-pqrs-tvwx', modern],
+    ['https://expense-splitter.332321.xyz/?c=ABCD-EFGH-JKMN-PQRS-TVWX&from=chat', modern],
+    ['#code=ABCD-EFGH-JKMN-PQRS-TVWX', modern]
   ]) {
-    assert.deepEqual(codeFromInput(input), { ok: true, code: canonical }, input);
+    assert.deepEqual(codeFromInput(input), { ok: true, code: expected }, input);
   }
 });
 
 test('a wrong code is refused before any request', () => {
-  for (const input of ['', '   ', 'ABC', 'ABCDEFGHJKMNPQ', 'ABCDEFGHJKMNPQRSX']) {
+  for (const input of [
+    '',
+    '   ',
+    'ABC',
+    'ABCDEFGHJKMNPQ',
+    'ABCDEFGHJKMNPQRSX',
+    'ABCDEFGHJKMNPQRSTVW',
+    'ABCDEFGHJKMNPQRSTVWXY'
+  ]) {
     const result = codeFromInput(input);
     assert.equal(result.ok, false, input);
-    assert.match(result.message, /16 characters|Enter a group code/, input);
+    assert.match(result.message, /16 or 20 characters|Enter a group code/, input);
   }
 
   /* A 15-character input whose last character upper-cases to two must not become 16. */

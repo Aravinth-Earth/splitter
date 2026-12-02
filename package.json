@@ -1,6 +1,6 @@
 {
   "name": "splitter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Splitter — end-to-end encrypted, live expense splitting at expense-splitter.332321.xyz",
@@ -8,9 +8,15 @@
   "scripts": {
     "dev": "wrangler dev",
     "check": "node scripts/check.mjs",
-    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:e2e": "playwright test --config playwright.config.mjs --grep-invert @prod",
+    "test:e2e:prod": "E2E_ALLOW_PROD=1 playwright test --config playwright.config.mjs tests/e2e/prod.spec.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.165.0"
+    "@playwright/test": "^1.65.2",
+    "wrangler": "^4.170.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

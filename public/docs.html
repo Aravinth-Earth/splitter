@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How Splitter works — trust and data</title>
+  <meta name="description" content="How Splitter keeps a group end to end encrypted, what the server holds, what it cannot promise, and what this browser stores." />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#080d19" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <script src="theme.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=2" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="/" aria-label="Splitter home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+          <path d="M9 11.5h6.5M9 16h14M9 20.5h6.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="22" cy="11.5" r="2.15" fill="#34d399" />
+          <circle cx="22" cy="20.5" r="2.15" fill="#fb7185" />
+        </svg>
+        <span class="brand-name">Splitter</span>
+        <span class="brand-tag">Private group expenses</span>
+      </a>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Theme: system. Change theme." data-theme-mode="system">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" />
+        </svg>
+        <span class="theme-toggle-text" data-theme-label>System</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="shell docs-shell">
+    <p class="docs-back"><a class="text-link" href="/">← Back to Splitter</a></p>
+    <h1 class="docs-title">How Splitter works</h1>
+    <p class="docs-lede">What the code protects, what the server can see, and what this device keeps.</p>
+
+    <section id="how-it-works" class="panel panel--trust" aria-labelledby="how-title">
+      <div class="trust-head">
+        <div class="trust-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false">
+            <path d="M10 14V10a6 6 0 0 1 12 0v4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="7" y="14" width="18" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.5" />
+            <circle cx="16" cy="20.5" r="1.7" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">Trust model</p>
+          <h2 id="how-title">How this works</h2>
+          <p class="trust-lede">
+            The code is the key, and it is made in this browser. This is the honest account of what
+            that protects — and what it cannot.
+          </p>
+        </div>
+      </div>
+
+      <div class="trust-grid">
+        <p>
+          The code is the key, and it is made in this browser. The browser turns it into an
+          AES-256-GCM key, so the same code opens the same group on any device, and the
+          code itself is never sent: the request carries a hash of it as the group id, a hash of this
+          member's secret, and blobs sealed with the key.
+        </p>
+        <p>
+          The organizer decides who is in. A new group asks the organizer to approve each person
+          before letting them past the door, and the organizer can switch it to open joining, where
+          the code alone is enough. Each person who joins gets their own secret, and the server only
+          ever sees its hash.
+        </p>
+        <p>
+          What the server holds: the group id, the member ids, each sealed blob — its IV and its
+          ciphertext — one revision number per record, which member wrote it, and the timestamps of
+          when the group was made, when each person asked to join, and when each write arrived. It
+          cannot read the group name, a member name, a description, an amount, a payer or a split,
+          because every one of those travels sealed. It cannot check that a split adds up either, for
+          the same reason.
+        </p>
+      </div>
+
+      <div class="trust-limits">
+        <h3 class="eyebrow">What it cannot promise</h3>
+        <ul id="how-limits" class="how-limits">
+          <li>
+            <span class="limit-number" aria-hidden="true">01</span>
+            <div>
+              <strong>A code that leaks cannot be revoked.</strong> There is no list to cancel it from:
+              anyone holding it can open the group, and the only way to take it out of use is to end the
+              group and start again.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">02</span>
+            <div>
+              <strong>A malicious server can withhold or replay.</strong> It can hold back a write, or
+              answer a device that never saw the newer version with the older one, and the ledger has no
+              signature chain to catch it.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">03</span>
+            <div>
+              <strong>The copy this browser keeps is not encrypted.</strong> The cache holds only sealed
+              blobs, but the code that opens them sits in this tab's storage in the clear, so anyone who
+              can reach this browser while the tab is open can open the group.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">04</span>
+            <div>
+              <strong>Cloudflare is the only copy.</strong> There is no second replica and no backup to
+              ask for: if the group's storage is lost, the ledger is gone. Export a JSON file if you need
+              a copy of your own.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">05</span>
+            <div>
+              <strong>There are no accounts.</strong> No email, no password, no reset — lose the code and
+              the link, and nothing on this page can recover your access: not the organizer, not the
+              operator.
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel docs-note" aria-labelledby="data-title">
+      <p class="eyebrow">On this device</p>
+      <h2 id="data-title">What this browser keeps</h2>
+      <p>
+        A reload paints the last sealed ledger from this browser while the socket reconnects. The
+        cache holds only sealed records; the code that opens them sits in this tab's session
+        storage, so closing the tab forgets the key. A queued change is kept in the outbox until the
+        socket returns, and it is sent in the order it was made.
+      </p>
+      <p>
+        The service worker caches the app shell so the page opens offline. It never caches
+        <code>/api/</code> traffic or WebSocket traffic, and the app's own store holds the sealed
+        group state.
+      </p>
+    </section>
+
+    <section class="panel docs-note" aria-labelledby="export-title-docs">
+      <p class="eyebrow">Export and import</p>
+      <h2 id="export-title-docs">A file you can keep</h2>
+      <p>
+        Export JSON builds a readable file in this browser from decrypted values. Anyone who opens
+        that file can read every name, amount and payment, so keep it somewhere you trust.
+      </p>
+      <p>
+        Import is offered to the organizer. The whole file is validated before anything is written;
+        imported people become approved participants with no login secret, and every record is
+        re-sealed under this group's key. A file from another group cannot be read with this key.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner app-frame">
+      <div class="footer-brand">
+        <svg class="footer-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+          <path d="M9 11.5h6.5M9 16h14M9 20.5h6.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="22" cy="11.5" r="2.15" fill="#34d399" />
+          <circle cx="22" cy="20.5" r="2.15" fill="#fb7185" />
+        </svg>
+        <div>
+          <p class="footer-name">Splitter</p>
+          <p class="footer-copy">Private group expenses.</p>
+        </div>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="/">Back to Splitter</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
