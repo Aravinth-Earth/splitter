@@ -291,6 +291,27 @@
       </div>
     </section>
 
+    <section id="group-summary" class="panel group-summary" aria-label="Group summary" hidden>
+      <div class="summary-grid">
+        <div class="summary-item">
+          <p class="eyebrow">Total spent</p>
+          <p id="summary-total" class="summary-value"></p>
+        </div>
+        <div class="summary-item">
+          <p class="eyebrow">Your net</p>
+          <p id="summary-net" class="summary-value"></p>
+        </div>
+        <div class="summary-item">
+          <p class="eyebrow">People</p>
+          <p id="summary-people" class="summary-value"></p>
+        </div>
+        <div class="summary-item">
+          <p class="eyebrow">Records</p>
+          <p id="summary-records" class="summary-value"></p>
+        </div>
+      </div>
+    </section>
+
     <div class="dashboard">
       <section id="offline-banner" class="panel banner banner--pending" aria-labelledby="offline-title" hidden>
         <div class="banner-mark" aria-hidden="true">
@@ -338,6 +359,20 @@
           </div>
           <p class="section-note">Every shared cost, in the order it joined the ledger.</p>
         </div>
+        <div class="ledger-toolbar">
+          <label class="ledger-search-wrap" for="ledger-search">
+            <span class="visually-hidden">Search expenses</span>
+            <input id="ledger-search" type="search" placeholder="Search expenses" autocomplete="off" />
+          </label>
+          <label class="ledger-sort-wrap" for="ledger-sort">
+            <span class="visually-hidden">Sort expenses</span>
+            <select id="ledger-sort">
+              <option value="newest" selected>Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </label>
+        </div>
+        <p id="ledger-count" class="muted ledger-count" role="status" aria-live="polite"></p>
         <ul id="ledger-list" class="ledger-list"></ul>
       </section>
 
@@ -358,8 +393,10 @@
           <ul id="transfer-list" class="transfer-list"></ul>
           <p id="settle-note" class="muted settle-note"></p>
           <p class="balance-actions">
+            <button id="copy-settle-summary" class="secondary" type="button">Copy settle-up summary</button>
             <button id="record-payment" class="secondary" type="button">Record a payment</button>
           </p>
+          <p id="settle-copy-status" class="muted copy-status" role="status" aria-live="polite"></p>
         </div>
 
         <h3 class="eyebrow">Payments recorded</h3>
@@ -487,7 +524,7 @@
       </form>
     </section>
 
-    <section id="settlement-panel" class="panel sheet" aria-labelledby="settlement-title" hidden>
+    <section id="settlement-panel" class="panel sheet" role="dialog" aria-modal="true" aria-labelledby="settlement-title" hidden>
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head">
         <div>
@@ -509,7 +546,7 @@
         </div>
 
         <div class="field">
-          <label for="settle-amount">Amount</label>
+          <label for="settle-amount">Amount <span id="settle-currency" class="muted"></span></label>
           <input id="settle-amount" class="amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
         </div>
 

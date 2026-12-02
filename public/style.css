@@ -1054,7 +1054,72 @@ button {
   margin: 0;
 }
 
+/* ------------------------------------------------------------ group summary */
+
+.group-summary {
+  margin: 0 0 var(--space-4);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.summary-item {
+  min-width: 0;
+}
+
+.summary-value {
+  margin: 0.2rem 0 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.summary-value.owed {
+  color: var(--positive);
+}
+
+.summary-value.owes {
+  color: var(--negative);
+}
+
+@media (max-width: 40rem) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ------------------------------------------------------------------- ledger */
+
+.ledger-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.ledger-search-wrap {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.ledger-sort-wrap {
+  flex: 0 1 11rem;
+  min-width: 0;
+}
+
+.ledger-search-wrap input,
+.ledger-sort-wrap select {
+  width: 100%;
+}
+
+.ledger-count {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
 
 .ledger-list {
   display: grid;
