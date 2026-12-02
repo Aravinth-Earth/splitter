@@ -1122,7 +1122,7 @@ export function init(doc = document, win = window) {
     rosterEmpty.textContent = 'No one is waiting.';
     copyStatus.textContent = '';
     hideFallback();
-    codeHint.hidden = false;
+    codeHint.hidden = true;
 
     createPanel.hidden = true;
     joinPanel.hidden = true;

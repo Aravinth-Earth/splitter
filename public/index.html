@@ -52,26 +52,25 @@
         <p class="eyebrow">Private group spending</p>
         <h2 id="create-title">One code.<br />One shared ledger.</h2>
         <p class="landing-lede">
-          Start a group for a trip, a flat, or Friday dinner. Names, amounts and splits are sealed
-          in this browser before anything leaves it.
+          Start a group. Names, amounts and splits stay sealed in this browser.
         </p>
         <ul class="trust-points">
           <li>
             <span class="trust-dot" aria-hidden="true"></span>
-            <span><strong>Sealed by default.</strong> The code is the key, and it never travels.</span>
+            <span><strong>Sealed by default.</strong> The code is the key.</span>
           </li>
           <li>
             <span class="trust-dot trust-dot--coral" aria-hidden="true"></span>
-            <span><strong>No accounts.</strong> No email, no password, no reset to lose.</span>
+            <span><strong>No accounts.</strong> No email, no reset.</span>
           </li>
           <li>
             <span class="trust-dot trust-dot--amber" aria-hidden="true"></span>
-            <span><strong>Built for the group.</strong> A live ledger and the shortest settle-up.</span>
+            <span><strong>Live ledger.</strong> Fewest transfers.</span>
           </li>
         </ul>
         <p class="switch switch--inline">
-          <a class="text-link" href="#how-it-works">
-            How this works — what the server can and cannot see
+          <a class="text-link" href="docs.html">
+            How this works
             <span class="text-link-arrow" aria-hidden="true">→</span>
           </a>
         </p>
@@ -81,7 +80,6 @@
         <div class="card-head">
           <p class="eyebrow">New group</p>
           <h3>Start a group</h3>
-          <p class="card-sub">One minute now, a calm ledger for the whole trip.</p>
         </div>
         <form id="create-form" novalidate>
           <div class="field">
@@ -93,7 +91,7 @@
               autocomplete="off"
               placeholder="Goa, flat 3B, Friday dinner"
               aria-describedby="group-name-help" />
-            <p id="group-name-help" class="hint">1 to 60 characters, counted one by one, whatever the script.</p>
+            <p id="group-name-help" class="hint">1–60 characters.</p>
           </div>
 
           <div class="field">
@@ -104,7 +102,7 @@
               <option value="USD">USD — US dollar</option>
               <option value="GBP">GBP — Pound sterling</option>
             </select>
-            <p id="currency-help" class="hint">Sealed with the group name; the server never learns it.</p>
+            <p id="currency-help" class="hint">Sealed with the group.</p>
           </div>
 
           <div class="field">
@@ -116,7 +114,7 @@
               autocomplete="off"
               placeholder="Your name"
               aria-describedby="display-name-help" />
-            <p id="display-name-help" class="hint">2 to 30 characters. It is not sent to the server as text: it travels sealed with the group.</p>
+            <p id="display-name-help" class="hint">2–30 characters. Sealed with the group.</p>
           </div>
 
           <p id="form-error" class="form-error" role="alert" hidden></p>
@@ -133,18 +131,15 @@
       <div class="landing-copy">
         <p class="eyebrow">You were invited</p>
         <h2 id="join-title">Step into the ledger.</h2>
-        <p class="landing-lede">
-          Paste the code or the link you were sent. The organizer lets you in, and the ledger opens
-          for this group only.
-        </p>
+        <p class="landing-lede">Paste the code or link. The organizer lets you in.</p>
         <ul class="trust-points">
           <li>
             <span class="trust-dot" aria-hidden="true"></span>
-            <span><strong>Your seat is yours.</strong> A secret kept in this browser, never sent as text.</span>
+            <span><strong>Your seat is yours.</strong> A secret kept in this browser.</span>
           </li>
           <li>
             <span class="trust-dot trust-dot--amber" aria-hidden="true"></span>
-            <span><strong>Nothing is shown early.</strong> The group stays closed until the organizer lets you in.</span>
+            <span><strong>Nothing is shown early.</strong></span>
           </li>
         </ul>
       </div>
@@ -153,7 +148,6 @@
         <div class="card-head">
           <p class="eyebrow">Your seat</p>
           <h3>Join a group</h3>
-          <p class="card-sub">Use the code from the invitation.</p>
         </div>
         <form id="join-form" novalidate>
           <div class="field">
@@ -166,7 +160,7 @@
               spellcheck="false"
               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
               aria-describedby="join-code-help" />
-            <p id="join-code-help" class="hint">Paste the code, or the link you were sent.</p>
+            <p id="join-code-help" class="hint">Code or invite link.</p>
           </div>
 
           <div class="field">
@@ -178,7 +172,7 @@
               autocomplete="off"
               placeholder="Ana"
               aria-describedby="join-name-help" />
-            <p id="join-name-help" class="hint">2 to 30 characters. It is not sent to the server as text.</p>
+            <p id="join-name-help" class="hint">2–30 characters. Not sent as text.</p>
           </div>
 
           <p id="join-error" class="form-error" role="alert" hidden></p>
@@ -230,18 +224,15 @@
         <div class="group-primary-actions">
           <p class="group-actions"><button id="add-expense" class="primary" type="button">Add expense</button></p>
           <p class="mode-row">
-            <a class="text-link text-link--quiet" href="#how-it-works">How this works</a>
+            <a class="text-link text-link--quiet" href="docs.html">How this works</a>
           </p>
         </div>
       </div>
 
       <div class="invite-card">
         <div class="invite-head">
-          <h3 class="invite-title">Invite with this code</h3>
-          <p class="invite-copy">
-            The code is the key. Anyone holding it can ask to join, so share it only with the
-            people you are splitting with.
-          </p>
+          <h3 class="invite-title">Invite</h3>
+          <p class="invite-copy">Anyone with the code can ask to join.</p>
         </div>
         <p class="code-line"><code id="group-code"></code></p>
         <div class="code-actions">
@@ -339,13 +330,8 @@
           </svg>
         </div>
         <p class="eyebrow">A clean slate</p>
-        <h2 id="empty-title">The ledger is empty</h2>
-        <p class="muted">When the first expense arrives, three things happen in order:</p>
-        <ol class="steps">
-          <li><strong>Who paid.</strong> The expense records the person who put the money down.</li>
-          <li><strong>Split how.</strong> Equally, by share, by percentage, or by exact amount.</li>
-          <li><strong>Done.</strong> Each balance moves, and the end of the trip is one short list of transfers.</li>
-        </ol>
+        <h2 id="empty-title">No expenses yet</h2>
+        <p class="muted">Add the first one to start the ledger.</p>
         <p class="balance-actions">
           <button id="empty-add-expense" class="primary" type="button">Add the first expense</button>
         </p>
@@ -357,7 +343,6 @@
             <p class="eyebrow">Activity</p>
             <h2 id="ledger-title">Expenses</h2>
           </div>
-          <p class="section-note">Every shared cost, in the order it joined the ledger.</p>
         </div>
         <div class="ledger-toolbar">
           <label class="ledger-search-wrap" for="ledger-search">
@@ -424,12 +409,8 @@
             <h2 id="export-title">Take the data</h2>
           </div>
         </div>
-        <p class="muted">
-          One JSON file with the group name, members, expenses and payments. It opens in any text
-          editor, without this app or the server.
-        </p>
         <p class="export-warning" role="note">
-          <strong>Anyone who opens this file can read every name and amount.</strong>
+          <strong>Readable file.</strong> Anyone who opens it can read every name and amount.
         </p>
         <div class="code-actions">
           <button id="export-json" class="secondary" type="button">Export JSON</button>
@@ -575,94 +556,7 @@
       </form>
     </section>
 
-    <section id="how-it-works" class="panel panel--trust" aria-labelledby="how-title">
-      <div class="trust-head">
-        <div class="trust-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" focusable="false">
-            <path d="M10 14V10a6 6 0 0 1 12 0v4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-            <rect x="7" y="14" width="18" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.5" />
-            <circle cx="16" cy="20.5" r="1.7" fill="currentColor" />
-          </svg>
-        </div>
-        <div>
-          <p class="eyebrow">Trust model</p>
-          <h2 id="how-title">How this works</h2>
-          <p class="trust-lede">
-            The code is the key, and it is made in this browser. This is the honest account of what
-            that protects — and what it cannot.
-          </p>
-        </div>
-      </div>
-
-      <div class="trust-grid">
-        <p>
-          The code is the key, and it is made in this browser. The browser turns it into an
-          AES-256-GCM key, so the same code opens the same group on any device, and the
-          code itself is never sent: the request carries a hash of it as the group id, a hash of this
-          member's secret, and blobs sealed with the key.
-        </p>
-        <p>
-          The organizer decides who is in. A new group asks the organizer to approve each person
-          before letting them past the door, and the organizer can switch it to open joining, where
-          the code alone is enough. Each person who joins gets their own secret, and the server only
-          ever sees its hash.
-        </p>
-        <p>
-          What the server holds: the group id, the member ids, each sealed blob — its IV and its
-          ciphertext — one revision number per record, which member wrote it, and the timestamps of
-          when the group was made, when each person asked to join, and when each write arrived. It
-          cannot read the group name, a member name, a description, an amount, a payer or a split,
-          because every one of those travels sealed. It cannot check that a split adds up either, for
-          the same reason.
-        </p>
-      </div>
-
-      <div class="trust-limits">
-        <h3 class="eyebrow">What it cannot promise</h3>
-        <ul id="how-limits" class="how-limits">
-          <li>
-            <span class="limit-number" aria-hidden="true">01</span>
-            <div>
-              <strong>A code that leaks cannot be revoked.</strong> There is no list to cancel it from:
-              anyone holding it can open the group, and the only way to take it out of use is to end the
-              group and start again.
-            </div>
-          </li>
-          <li>
-            <span class="limit-number" aria-hidden="true">02</span>
-            <div>
-              <strong>A malicious server can withhold or replay.</strong> It can hold back a write, or
-              answer a device that never saw the newer version with the older one, and the ledger has no
-              signature chain to catch it.
-            </div>
-          </li>
-          <li>
-            <span class="limit-number" aria-hidden="true">03</span>
-            <div>
-              <strong>The copy this browser keeps is not encrypted.</strong> The cache holds only sealed
-              blobs, but the code that opens them sits in this tab's storage in the clear, so anyone who
-              can reach this browser while the tab is open can open the group.
-            </div>
-          </li>
-          <li>
-            <span class="limit-number" aria-hidden="true">04</span>
-            <div>
-              <strong>Cloudflare is the only copy.</strong> There is no second replica and no backup to
-              ask for: if the group's storage is lost, the ledger is gone. Export a JSON file if you need
-              a copy of your own.
-            </div>
-          </li>
-          <li>
-            <span class="limit-number" aria-hidden="true">05</span>
-            <div>
-              <strong>There are no accounts.</strong> No email, no password, no reset — lose the code and
-              the link, and nothing on this page can recover your access: not the organizer, not the
-              operator.
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
+    
 
     <noscript>
       <p class="panel notice">
@@ -688,12 +582,9 @@
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <a href="#main">Back to top</a>
-        <a href="#how-it-works">How this works</a>
+        <a href="docs.html">How this works</a>
       </nav>
-      <p class="footer-note">
-        Sealed in your browser before it travels. Built to run on Cloudflare with no third-party
-        scripts, fonts or trackers.
-      </p>
+      <p class="footer-note">Sealed in your browser · No third-party scripts.</p>
     </div>
   </footer>
 

@@ -128,15 +128,15 @@ for (const file of assets) {
 /* 3. The honesty panel is the page's account of its own trust model, so its disappearance would
    leave every scan here passing while the reader is told nothing. Require the panel, and the five
    limits it has to name: no more (a sixth would be a limit nobody described) and no fewer. */
-const pagePath = join(publicDir, 'index.html');
-const page = readFileSync(pagePath, 'utf8');
-if (!/id="how-it-works"/.test(page)) {
-  problems.push('public/index.html: the "How this works" panel is missing');
+const docsPath = join(publicDir, 'docs.html');
+const docs = readFileSync(docsPath, 'utf8');
+if (!/id="how-it-works"/.test(docs)) {
+  problems.push('public/docs.html: the "How this works" panel is missing');
 }
-const limits = /<ul\b[^>]*id="how-limits"[^>]*>([\s\S]*?)<\/ul>/.exec(page);
+const limits = /<ul\b[^>]*id="how-limits"[^>]*>([\s\S]*?)<\/ul>/.exec(docs);
 const limitCount = limits ? (limits[1].match(/<li\b/gi) ?? []).length : 0;
 if (limitCount !== 5) {
-  problems.push(`public/index.html: the limits list must carry five items, found ${limitCount}`);
+  problems.push(`public/docs.html: the limits list must carry five items, found ${limitCount}`);
 }
 
 /* 4. Every Worker route is one Cloudflare accepts. Wildcards are allowed only at the beginning of

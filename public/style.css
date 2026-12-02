@@ -232,12 +232,10 @@ svg {
 /* ----------------------------------------------------------------- masthead */
 
 .masthead {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 20;
   border-bottom: 1px solid var(--border);
   background: var(--masthead-bg);
-  backdrop-filter: blur(16px);
 }
 
 .masthead-inner {
@@ -741,11 +739,12 @@ button {
   background: var(--bg-deep);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: clamp(0.95rem, 0.84rem + 0.45vw, 1.18rem);
-  letter-spacing: 0.12em;
+  font-size: clamp(0.78rem, 0.68rem + 0.45vw, 1.05rem);
+  letter-spacing: 0.06em;
   line-height: 1.4;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-x: auto;
   user-select: all;
 }
 
@@ -2448,6 +2447,23 @@ button {
   border-left-width: 4px;
   border-left-color: var(--warning);
   background: var(--surface);
+}
+
+/* The docs page carries the long explanation; the app screen stays quiet. */
+.docs-shell {
+  max-width: 52rem;
+}
+
+.docs-back {
+  margin: 0 0 var(--space-4);
+}
+
+.docs-note {
+  margin-top: var(--space-4);
+}
+
+.docs-note p {
+  max-width: 44rem;
 }
 
 .visually-hidden {
