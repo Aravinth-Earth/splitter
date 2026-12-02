@@ -271,3 +271,28 @@ export function splitFor({
     return { ok: false, message: 'Choose at least one person to share this expense.' };
   }
 }
+
+/**
+ * Plain text for a settle-up summary. It names the people and amounts, never the group code or
+ * invite link, so it is safe to paste into a chat.
+ */
+export function settleUpSummaryText({ groupName, currency, transfers, names, selfId }) {
+  const title = typeof groupName === 'string' && groupName.trim() ? groupName.trim() : 'Group';
+  const code = currencyCode(currency);
+  const labelFor = (id) => {
+    if (selfId && id === selfId) return 'You';
+    if (names && typeof names.get === 'function') return names.get(id) || 'Someone';
+    return names?.[id] || 'Someone';
+  };
+  const lines = [`Settle up — ${title}`];
+  if (!Array.isArray(transfers) || transfers.length === 0) {
+    lines.push('Everyone is settled.');
+    return lines.join('\n');
+  }
+  for (const transfer of transfers) {
+    lines.push(
+      `${labelFor(transfer.from)} pays ${labelFor(transfer.to)} ${formatPaise(transfer.amountPaise, code)}`
+    );
+  }
+  return lines.join('\n');
+}
