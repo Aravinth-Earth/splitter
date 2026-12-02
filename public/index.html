@@ -3,212 +3,423 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Splitter — start a group</title>
+  <title>Splitter — shared expenses, sealed end to end</title>
   <meta name="description" content="Split expenses with a group over one code. The group name and its currency are sealed in your browser before anything is sent, so the server cannot read them." />
   <meta name="color-scheme" content="dark light" />
-  <link rel="stylesheet" href="style.css" />
+  <meta name="theme-color" content="#080d19" />
+  <meta name="application-name" content="Splitter" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Splitter" />
+  <script src="theme.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="modulepreload" href="app.js?v=2" />
 </head>
 <body>
-  <main>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="/" aria-label="Splitter home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+          <path d="M9 11.5h6.5M9 16h14M9 20.5h6.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="22" cy="11.5" r="2.15" fill="#34d399" />
+          <circle cx="22" cy="20.5" r="2.15" fill="#fb7185" />
+        </svg>
+        <span class="brand-name">Splitter</span>
+        <span class="brand-tag">Private group expenses</span>
+      </a>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Theme: system. Change theme." data-theme-mode="system">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" />
+        </svg>
+        <span class="theme-toggle-text" data-theme-label>System</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="page app-frame">
+    <h1 class="visually-hidden">Splitter — shared expenses, sealed end to end</h1>
     <p id="session-notice" class="notice" role="status" hidden></p>
-    <header class="page-head">
-      <h1>Splitter</h1>
-      <p class="lede">One code, one group, a shared expense list the server cannot read.</p>
-    </header>
 
-    <section id="create-panel" class="panel" aria-labelledby="create-title">
-      <h2 id="create-title">Start a group</h2>
-      <form id="create-form" novalidate>
-        <div class="field">
-          <label for="group-name">Group name</label>
-          <input
-            id="group-name"
-            name="groupName"
-            type="text"
-            autocomplete="off"
-            placeholder="Goa, flat 3B, Friday dinner"
-            aria-describedby="group-name-help" />
-          <p id="group-name-help" class="hint">1 to 60 characters, counted one by one, whatever the script.</p>
+    <section id="create-panel" class="panel panel--landing" aria-labelledby="create-title">
+      <div class="landing-copy">
+        <p class="eyebrow">Private group spending</p>
+        <h2 id="create-title">One code.<br />One shared ledger.</h2>
+        <p class="landing-lede">
+          Start a group for a trip, a flat, or Friday dinner. Names, amounts and splits are sealed
+          in this browser before anything leaves it.
+        </p>
+        <ul class="trust-points">
+          <li>
+            <span class="trust-dot" aria-hidden="true"></span>
+            <span><strong>Sealed by default.</strong> The code is the key, and it never travels.</span>
+          </li>
+          <li>
+            <span class="trust-dot trust-dot--coral" aria-hidden="true"></span>
+            <span><strong>No accounts.</strong> No email, no password, no reset to lose.</span>
+          </li>
+          <li>
+            <span class="trust-dot trust-dot--amber" aria-hidden="true"></span>
+            <span><strong>Built for the group.</strong> A live ledger and the shortest settle-up.</span>
+          </li>
+        </ul>
+        <p class="switch switch--inline">
+          <a class="text-link" href="#how-it-works">
+            How this works — what the server can and cannot see
+            <span class="text-link-arrow" aria-hidden="true">→</span>
+          </a>
+        </p>
+      </div>
+
+      <div class="landing-card">
+        <div class="card-head">
+          <p class="eyebrow">New group</p>
+          <h3>Start a group</h3>
+          <p class="card-sub">One minute now, a calm ledger for the whole trip.</p>
         </div>
+        <form id="create-form" novalidate>
+          <div class="field">
+            <label for="group-name">Group name</label>
+            <input
+              id="group-name"
+              name="groupName"
+              type="text"
+              autocomplete="off"
+              placeholder="Goa, flat 3B, Friday dinner"
+              aria-describedby="group-name-help" />
+            <p id="group-name-help" class="hint">1 to 60 characters, counted one by one, whatever the script.</p>
+          </div>
 
-        <div class="field">
-          <label for="currency">Currency</label>
-          <select id="currency" name="currency">
-            <option value="INR" selected>INR — Indian rupee</option>
-            <option value="EUR">EUR — Euro</option>
-            <option value="USD">USD — US dollar</option>
-            <option value="GBP">GBP — Pound sterling</option>
-          </select>
-          <p id="currency-help" class="hint">Sealed with the group name; the server never learns it.</p>
-        </div>
+          <div class="field">
+            <label for="currency">Currency</label>
+            <select id="currency" name="currency">
+              <option value="INR" selected>INR — Indian rupee</option>
+              <option value="EUR">EUR — Euro</option>
+              <option value="USD">USD — US dollar</option>
+              <option value="GBP">GBP — Pound sterling</option>
+            </select>
+            <p id="currency-help" class="hint">Sealed with the group name; the server never learns it.</p>
+          </div>
 
-        <div class="field">
-          <label for="display-name">Your name</label>
-          <input
-            id="display-name"
-            name="displayName"
-            type="text"
-            autocomplete="off"
-            placeholder="Your name"
-            aria-describedby="display-name-help" />
-          <p id="display-name-help" class="hint">2 to 30 characters. It is not sent as text: it travels sealed with the group.</p>
-        </div>
+          <div class="field">
+            <label for="display-name">Your name</label>
+            <input
+              id="display-name"
+              name="displayName"
+              type="text"
+              autocomplete="off"
+              placeholder="Your name"
+              aria-describedby="display-name-help" />
+            <p id="display-name-help" class="hint">2 to 30 characters. It is not sent to the server as text: it travels sealed with the group.</p>
+          </div>
 
-        <p id="form-error" class="form-error" role="alert" hidden></p>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
 
-        <button id="create-btn" class="primary" type="submit">Create group</button>
-      </form>
-      <p class="switch">
-        <button id="show-join" class="link-button" type="button">Have a code? Join a group</button>
-      </p>
-      <p class="switch">
-        <a class="link-button" href="#how-it-works">How this works — what the server can and cannot see</a>
-      </p>
+          <button id="create-btn" class="primary" type="submit">Create group</button>
+        </form>
+        <p class="switch">
+          <button id="show-join" class="link-button" type="button">Have a code? Join a group</button>
+        </p>
+      </div>
     </section>
 
-    <section id="join-panel" class="panel" aria-labelledby="join-title" hidden>
-      <h2 id="join-title">Join a group</h2>
-      <form id="join-form" novalidate>
-        <div class="field">
-          <label for="join-code">Group code</label>
-          <input
-            id="join-code"
-            name="code"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="XXXX-XXXX-XXXX-XXXX"
-            aria-describedby="join-code-help" />
-          <p id="join-code-help" class="hint">Paste the code, or the link you were sent.</p>
+    <section id="join-panel" class="panel panel--landing" aria-labelledby="join-title" hidden>
+      <div class="landing-copy">
+        <p class="eyebrow">You were invited</p>
+        <h2 id="join-title">Step into the ledger.</h2>
+        <p class="landing-lede">
+          Paste the code or the link you were sent. The organizer lets you in, and the ledger opens
+          for this group only.
+        </p>
+        <ul class="trust-points">
+          <li>
+            <span class="trust-dot" aria-hidden="true"></span>
+            <span><strong>Your seat is yours.</strong> A secret kept in this browser, never sent as text.</span>
+          </li>
+          <li>
+            <span class="trust-dot trust-dot--amber" aria-hidden="true"></span>
+            <span><strong>Nothing is shown early.</strong> The group stays closed until the organizer lets you in.</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="landing-card">
+        <div class="card-head">
+          <p class="eyebrow">Your seat</p>
+          <h3>Join a group</h3>
+          <p class="card-sub">Use the code from the invitation.</p>
         </div>
+        <form id="join-form" novalidate>
+          <div class="field">
+            <label for="join-code">Group code</label>
+            <input
+              id="join-code"
+              name="code"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="XXXX-XXXX-XXXX-XXXX"
+              aria-describedby="join-code-help" />
+            <p id="join-code-help" class="hint">Paste the code, or the link you were sent.</p>
+          </div>
 
-        <div class="field">
-          <label for="join-name">Your name</label>
-          <input
-            id="join-name"
-            name="displayName"
-            type="text"
-            autocomplete="off"
-            placeholder="Ana"
-            aria-describedby="join-name-help" />
-          <p id="join-name-help" class="hint">2 to 30 characters. It is not sent to the server as text.</p>
-        </div>
+          <div class="field">
+            <label for="join-name">Your name</label>
+            <input
+              id="join-name"
+              name="displayName"
+              type="text"
+              autocomplete="off"
+              placeholder="Ana"
+              aria-describedby="join-name-help" />
+            <p id="join-name-help" class="hint">2 to 30 characters. It is not sent to the server as text.</p>
+          </div>
 
-        <p id="join-error" class="form-error" role="alert" hidden></p>
+          <p id="join-error" class="form-error" role="alert" hidden></p>
 
-        <button id="join-btn" class="primary" type="submit">Ask to join</button>
-      </form>
-      <p class="switch">
-        <button id="show-create" class="link-button" type="button">Start a new group instead</button>
-      </p>
+          <button id="join-btn" class="primary" type="submit">Ask to join</button>
+        </form>
+        <p class="switch">
+          <button id="show-create" class="link-button" type="button">Start a new group instead</button>
+        </p>
+      </div>
     </section>
 
-    <section id="waiting-panel" class="panel group-head" aria-labelledby="waiting-title" hidden>
+    <section id="waiting-panel" class="panel state-card state-card--waiting" aria-labelledby="waiting-title" hidden>
+      <div class="state-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" focusable="false">
+          <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2.5" />
+          <path d="M24 13v12l7 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
       <p class="eyebrow">Waiting</p>
       <h2 id="waiting-title" tabindex="-1">Waiting for the organizer</h2>
       <p id="waiting-copy" class="muted">
         The organizer has to let you in. Nothing from the group is shown until they do.
       </p>
-      <p class="code-line"><code id="waiting-code"></code></p>
-      <button id="waiting-back" class="secondary" type="button">Try another code</button>
+      <p class="code-line code-line--waiting"><code id="waiting-code"></code></p>
+      <div class="state-actions">
+        <button id="waiting-back" class="secondary" type="button">Try another code</button>
+      </div>
     </section>
 
-    <section id="group-header" class="panel group-head" aria-labelledby="group-name-display" hidden>
-      <p class="eyebrow">Your group</p>
-      <h2 id="group-name-display" tabindex="-1"></h2>
-      <p id="who-line" class="who" hidden></p>
-      <p id="role-line" class="muted">you are the organizer</p>
-      <p id="join-mode" class="muted"></p>
-      <p id="presence" class="muted presence" role="status" hidden></p>
-      <p id="connection" class="muted connection" role="status" hidden></p>
-      <p id="pending-count" class="muted connection" role="status" hidden></p>
-      <p class="mode-row"><button id="toggle-mode" class="link-button" type="button" hidden></button></p>
-      <p class="group-actions"><button id="add-expense" class="primary" type="button">Add expense</button></p>
+    <section id="group-header" class="panel app-bar" aria-labelledby="group-name-display" hidden>
+      <div class="app-bar-top">
+        <div class="group-identity">
+          <p class="eyebrow">Your group</p>
+          <h2 id="group-name-display" tabindex="-1"></h2>
+          <div class="group-meta">
+            <p id="who-line" class="who" hidden></p>
+            <p id="role-line" class="muted">you are the organizer</p>
+            <p id="join-mode" class="muted"></p>
+          </div>
+          <p id="presence" class="muted presence" role="status" hidden></p>
+          <div class="status-row">
+            <p id="connection" class="muted connection" role="status" hidden></p>
+            <p id="pending-count" class="muted connection" role="status" hidden></p>
+          </div>
+          <p class="mode-row"><button id="toggle-mode" class="link-button" type="button" hidden></button></p>
+        </div>
 
-      <p class="code-line"><code id="group-code"></code></p>
-      <div class="code-actions">
-        <button id="copy-code" class="secondary" type="button">Copy code</button>
-        <button id="copy-link" class="secondary" type="button">Copy invite link</button>
-      </div>
-      <p id="copy-status" class="muted copy-status" role="status" aria-live="polite"></p>
-
-      <div id="copy-fallback" class="copy-fallback" hidden>
-        <label for="copy-fallback-field">Copy it from here</label>
-        <input id="copy-fallback-field" type="text" readonly />
-      </div>
-
-      <div id="code-hint" class="hint-card" role="note" hidden>
-        <p>The code is the key. Anyone holding it can ask to join, so share it only with the people you are splitting with.</p>
-        <button id="dismiss-hint" class="link-button" type="button">Got it</button>
+        <div class="group-primary-actions">
+          <p class="group-actions"><button id="add-expense" class="primary" type="button">Add expense</button></p>
+          <p class="mode-row">
+            <a class="text-link text-link--quiet" href="#how-it-works">How this works</a>
+          </p>
+        </div>
       </div>
 
-      <p class="mode-row">
-        <a class="link-button" href="#how-it-works">How this works</a>
-      </p>
+      <div class="invite-card">
+        <div class="invite-head">
+          <h3 class="invite-title">Invite with this code</h3>
+          <p class="invite-copy">
+            The code is the key. Anyone holding it can ask to join, so share it only with the
+            people you are splitting with.
+          </p>
+        </div>
+        <p class="code-line"><code id="group-code"></code></p>
+        <div class="code-actions">
+          <button id="copy-code" class="secondary" type="button">Copy code</button>
+          <button id="copy-link" class="secondary" type="button">Copy invite link</button>
+        </div>
+        <p id="copy-status" class="muted copy-status" role="status" aria-live="polite"></p>
 
-      <p class="group-actions">
-        <button id="leave-group" class="secondary" type="button" hidden>Leave group…</button>
-        <button id="end-group" class="secondary" type="button" hidden>End group…</button>
-      </p>
+        <div id="copy-fallback" class="copy-fallback" hidden>
+          <label for="copy-fallback-field">Copy it from here</label>
+          <input id="copy-fallback-field" type="text" readonly />
+        </div>
 
-      <div id="lifecycle-confirm" class="hint-card" role="alertdialog" aria-labelledby="lifecycle-text" hidden>
-        <p id="lifecycle-text"></p>
-        <p class="code-actions">
-          <button id="lifecycle-cancel" class="secondary" type="button">Cancel</button>
-          <button id="lifecycle-confirm-button" class="primary" type="button"></button>
+        <div id="code-hint" class="hint-card" role="note" hidden>
+          <p>The code is the key. Anyone holding it can ask to join, so share it only with the people you are splitting with.</p>
+          <button id="dismiss-hint" class="link-button" type="button">Got it</button>
+        </div>
+      </div>
+
+      <div class="group-controls">
+        <div id="roster" class="roster" hidden>
+          <div class="roster-block">
+            <h3>Waiting to join</h3>
+            <ul id="roster-pending" class="roster-list"></ul>
+            <p id="roster-empty" class="muted">No one is waiting.</p>
+          </div>
+          <div class="roster-block">
+            <h3>In the group</h3>
+            <ul id="roster-approved" class="roster-list"></ul>
+          </div>
+        </div>
+
+        <div class="lifecycle">
+          <div class="group-actions">
+            <button id="leave-group" class="secondary" type="button" hidden>Leave group…</button>
+            <button id="end-group" class="secondary" type="button" hidden>End group…</button>
+          </div>
+
+          <div id="lifecycle-confirm" class="hint-card hint-card--danger" role="alertdialog" aria-labelledby="lifecycle-text" hidden>
+            <p id="lifecycle-text"></p>
+            <div class="code-actions">
+              <button id="lifecycle-cancel" class="secondary" type="button">Cancel</button>
+              <button id="lifecycle-confirm-button" class="primary" type="button"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="dashboard">
+      <section id="offline-banner" class="panel banner banner--pending" aria-labelledby="offline-title" hidden>
+        <div class="banner-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d="M4 8.5a12 12 0 0 1 16 0M7 12a7.5 7.5 0 0 1 10 0M10 15.5a3.2 3.2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <circle cx="12" cy="19" r="1.4" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="banner-body">
+          <h2 id="offline-title">Offline</h2>
+          <p id="offline-text"></p>
+        </div>
+        <p class="balance-actions">
+          <button id="offline-retry" class="secondary" type="button">Retry</button>
         </p>
-      </div>
+      </section>
 
-      <div id="roster" class="roster" hidden>
-        <h3>Waiting to join</h3>
-        <ul id="roster-pending" class="roster-list"></ul>
-        <p id="roster-empty" class="muted">No one is waiting.</p>
-        <h3>In the group</h3>
-        <ul id="roster-approved" class="roster-list"></ul>
-      </div>
-    </section>
+      <section id="empty-ledger" class="panel empty-state" aria-labelledby="empty-title" hidden>
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 120 120" focusable="false">
+            <rect x="18" y="20" width="84" height="82" rx="16" fill="none" stroke="currentColor" stroke-width="3" />
+            <path d="M36 48h48M36 64h32M36 80h22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+            <circle cx="88" cy="88" r="17" fill="var(--surface)" stroke="currentColor" stroke-width="3" />
+            <path d="M88 80v16M80 88h16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <p class="eyebrow">A clean slate</p>
+        <h2 id="empty-title">The ledger is empty</h2>
+        <p class="muted">When the first expense arrives, three things happen in order:</p>
+        <ol class="steps">
+          <li><strong>Who paid.</strong> The expense records the person who put the money down.</li>
+          <li><strong>Split how.</strong> Equally, by share, by percentage, or by exact amount.</li>
+          <li><strong>Done.</strong> Each balance moves, and the end of the trip is one short list of transfers.</li>
+        </ol>
+        <p class="balance-actions">
+          <button id="empty-add-expense" class="primary" type="button">Add the first expense</button>
+        </p>
+      </section>
 
-    <section id="offline-banner" class="panel banner" aria-labelledby="offline-title" hidden>
-      <h2 id="offline-title">Offline</h2>
-      <p id="offline-text"></p>
-      <p class="balance-actions">
-        <button id="offline-retry" class="secondary" type="button">Retry</button>
-      </p>
-    </section>
+      <section id="ledger" class="panel" aria-labelledby="ledger-title" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Activity</p>
+            <h2 id="ledger-title">Expenses</h2>
+          </div>
+          <p class="section-note">Every shared cost, in the order it joined the ledger.</p>
+        </div>
+        <ul id="ledger-list" class="ledger-list"></ul>
+      </section>
 
-    <section id="empty-ledger" class="panel" aria-labelledby="empty-title" hidden>
-      <h2 id="empty-title">The ledger is empty</h2>
-      <p class="muted">When the first expense arrives, three things happen in order:</p>
-      <ol class="steps">
-        <li><strong>Who paid.</strong> The expense records the person who put the money down.</li>
-        <li><strong>Split how.</strong> Equally, by share, by percentage, or by exact amount.</li>
-        <li><strong>Done.</strong> Each balance moves, and the end of the trip is one short list of transfers.</li>
-      </ol>
-      <p class="balance-actions">
-        <button id="empty-add-expense" class="primary" type="button">Add the first expense</button>
-      </p>
-    </section>
+      <section id="balances" class="panel" aria-labelledby="balances-title" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Net position</p>
+            <h2 id="balances-title">Who owes whom</h2>
+          </div>
+        </div>
+        <ul id="balance-list" class="balance-list"></ul>
 
-    <section id="ledger" class="panel" aria-labelledby="ledger-title" hidden>
-      <h2 id="ledger-title">Expenses</h2>
-      <ul id="ledger-list" class="ledger-list"></ul>
-    </section>
+        <div class="settle-block">
+          <div class="section-head section-head--small">
+            <h3 class="eyebrow">Settle up</h3>
+            <p class="section-note">The shortest path to even.</p>
+          </div>
+          <ul id="transfer-list" class="transfer-list"></ul>
+          <p id="settle-note" class="muted settle-note"></p>
+          <p class="balance-actions">
+            <button id="record-payment" class="secondary" type="button">Record a payment</button>
+          </p>
+        </div>
 
-    <section id="balances" class="panel" aria-labelledby="balances-title" hidden>
-      <h2 id="balances-title">Who owes whom</h2>
-      <ul id="balance-list" class="balance-list"></ul>
-      <h3 class="eyebrow">Settle up</h3>
-      <ul id="transfer-list" class="transfer-list"></ul>
-      <p id="settle-note" class="muted"></p>
-      <p class="balance-actions">
-        <button id="record-payment" class="secondary" type="button">Record a payment</button>
-      </p>
-      <h3 class="eyebrow">Payments recorded</h3>
-      <ul id="payment-list" class="payment-list"></ul>
-    </section>
+        <h3 class="eyebrow">Payments recorded</h3>
+        <ul id="payment-list" class="payment-list"></ul>
+      </section>
+
+      <section id="charts" class="panel" aria-labelledby="charts-title" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Breakdown</p>
+            <h2 id="charts-title">Paid and incurred</h2>
+          </div>
+        </div>
+        <div class="chart-tabs" role="radiogroup" aria-label="Chart view">
+          <label><input type="radio" name="chart-view" value="paid" checked /> Paid</label>
+          <label><input type="radio" name="chart-view" value="incurred" /> Incurred</label>
+        </div>
+        <div id="chart-host" class="chart-host"></div>
+      </section>
+
+      <section id="export-panel" class="panel panel--data" aria-labelledby="export-title" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Portability</p>
+            <h2 id="export-title">Take the data</h2>
+          </div>
+        </div>
+        <p class="muted">
+          One JSON file with the group name, members, expenses and payments. It opens in any text
+          editor, without this app or the server.
+        </p>
+        <p class="export-warning" role="note">
+          <strong>Anyone who opens this file can read every name and amount.</strong>
+        </p>
+        <div class="code-actions">
+          <button id="export-json" class="secondary" type="button">Export JSON</button>
+          <button id="import-json" class="secondary" type="button" hidden>Import JSON</button>
+          <input id="import-file" type="file" accept="application/json,.json" hidden />
+        </div>
+        <div id="import-confirm" class="hint-card" role="note" hidden>
+          <p id="import-confirm-text"></p>
+          <div class="code-actions">
+            <button id="import-confirm-button" class="primary" type="button">Import</button>
+            <button id="import-cancel-button" class="link-button" type="button">Cancel</button>
+          </div>
+        </div>
+        <p id="export-status" class="muted" role="status" aria-live="polite"></p>
+        <p id="import-status" class="muted" role="status" aria-live="polite"></p>
+      </section>
+    </div>
 
     <section id="expense-panel" class="panel sheet" role="dialog" aria-modal="true" aria-labelledby="expense-title" hidden>
-      <h2 id="expense-title">Add an expense</h2>
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div>
+          <p class="eyebrow">Expense</p>
+          <h2 id="expense-title">Add an expense</h2>
+        </div>
+        <p class="sheet-note">Split it your way.</p>
+      </div>
       <form id="expense-form" novalidate>
         <div class="field">
           <label for="expense-description">Description</label>
@@ -218,7 +429,7 @@
 
         <div class="field">
           <label for="expense-amount">Amount <span id="expense-currency" class="muted"></span></label>
-          <input id="expense-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+          <input id="expense-amount" class="amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
           <p class="hint">At most 1,00,00,000, with two decimals.</p>
         </div>
 
@@ -276,42 +487,15 @@
       </form>
     </section>
 
-    <section id="charts" class="panel" aria-labelledby="charts-title" hidden>
-      <h2 id="charts-title">Paid and incurred</h2>
-      <div class="chart-tabs" role="radiogroup" aria-label="Chart view">
-        <label><input type="radio" name="chart-view" value="paid" checked /> Paid</label>
-        <label><input type="radio" name="chart-view" value="incurred" /> Incurred</label>
-      </div>
-      <div id="chart-host" class="chart-host"></div>
-    </section>
-
-    <section id="export-panel" class="panel" aria-labelledby="export-title" hidden>
-      <h2 id="export-title">Take the data</h2>
-      <p class="muted">
-        One JSON file with the group name, members, expenses and payments. It opens in any text
-        editor, without this app or the server.
-      </p>
-      <p class="export-warning" role="note">
-        <strong>Anyone who opens this file can read every name and amount.</strong>
-      </p>
-      <div class="code-actions">
-        <button id="export-json" class="secondary" type="button">Export JSON</button>
-        <button id="import-json" class="secondary" type="button" hidden>Import JSON</button>
-        <input id="import-file" type="file" accept="application/json,.json" hidden />
-      </div>
-      <div id="import-confirm" class="hint-card" role="note" hidden>
-        <p id="import-confirm-text"></p>
-        <p class="code-actions">
-          <button id="import-confirm-button" class="primary" type="button">Import</button>
-          <button id="import-cancel-button" class="link-button" type="button">Cancel</button>
-        </p>
-      </div>
-      <p id="export-status" class="muted" role="status" aria-live="polite"></p>
-      <p id="import-status" class="muted" role="status" aria-live="polite"></p>
-    </section>
-
     <section id="settlement-panel" class="panel sheet" aria-labelledby="settlement-title" hidden>
-      <h2 id="settlement-title">Record a payment</h2>
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div>
+          <p class="eyebrow">Settlement</p>
+          <h2 id="settlement-title">Record a payment</h2>
+        </div>
+        <p class="sheet-note">Mark a transfer as done.</p>
+      </div>
       <form id="settlement-form" novalidate>
         <div class="field-row">
           <div class="field">
@@ -326,7 +510,7 @@
 
         <div class="field">
           <label for="settle-amount">Amount</label>
-          <input id="settle-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+          <input id="settle-amount" class="amount-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" />
         </div>
 
         <div class="field-row">
@@ -341,8 +525,8 @@
         </div>
 
         <div class="field">
-          <label for="settle-note">Note <span class="muted">(optional)</span></label>
-          <textarea id="settle-note" rows="2"></textarea>
+          <label for="settle-note-input">Note <span class="muted">(optional)</span></label>
+          <textarea id="settle-note-input" rows="2"></textarea>
         </div>
 
         <p id="settle-error" class="form-error" role="alert" hidden></p>
@@ -354,72 +538,130 @@
       </form>
     </section>
 
-    <section id="how-it-works" class="panel" aria-labelledby="how-title">
-      <h2 id="how-title">How this works</h2>
-      <p>
-        The code is the key, and it is made in this browser. The browser turns it into an
-        AES-256-GCM key, so the same sixteen characters open the same group on any device, and the
-        code itself is never sent: the request carries a hash of it as the group id, a hash of this
-        member's secret, and blobs sealed with the key.
-      </p>
-      <p>
-        The organizer decides who is in. A new group asks the organizer to approve each person
-        before letting them past the door, and the organizer can switch it to open joining, where
-        the code alone is enough. Each person who joins gets their own secret, and the server only
-        ever sees its hash.
-      </p>
-      <p>
-        What the server holds: the group id, the member ids, each sealed blob — its IV and its
-        ciphertext — one revision number per record, which member wrote it, and the timestamps of
-        when the group was made, when each person asked to join, and when each write arrived. It
-        cannot read the group name, a member name, a description, an amount, a payer or a split,
-        because every one of those travels sealed. It cannot check that a split adds up either, for
-        the same reason.
-      </p>
-      <h3 class="eyebrow">What it cannot promise</h3>
-      <ul id="how-limits" class="how-limits">
-        <li>
-          <strong>A code that leaks cannot be revoked.</strong> There is no list to cancel it from:
-          anyone holding it can open the group, and the only way to take it out of use is to end the
-          group and start again.
-        </li>
-        <li>
-          <strong>A malicious server can withhold or replay.</strong> It can hold back a write, or
-          answer a device that never saw the newer version with the older one, and the ledger has no
-          signature chain to catch it.
-        </li>
-        <li>
-          <strong>The copy this browser keeps is not encrypted.</strong> The cache holds only sealed
-          blobs, but the code that opens them sits in this tab's storage in the clear, so anyone who
-          can reach this browser while the tab is open can open the group.
-        </li>
-        <li>
-          <strong>Cloudflare is the only copy.</strong> There is no second replica and no backup to
-          ask for: if the group's storage is lost, the ledger is gone. Export a JSON file if you need
-          a copy of your own.
-        </li>
-        <li>
-          <strong>There are no accounts.</strong> No email, no password, no reset — lose the code and
-          the link, and nothing on this page can recover your access: not the organizer, not the
-          operator.
-        </li>
-      </ul>
+    <section id="how-it-works" class="panel panel--trust" aria-labelledby="how-title">
+      <div class="trust-head">
+        <div class="trust-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" focusable="false">
+            <path d="M10 14V10a6 6 0 0 1 12 0v4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="7" y="14" width="18" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.5" />
+            <circle cx="16" cy="20.5" r="1.7" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">Trust model</p>
+          <h2 id="how-title">How this works</h2>
+          <p class="trust-lede">
+            The code is the key, and it is made in this browser. This is the honest account of what
+            that protects — and what it cannot.
+          </p>
+        </div>
+      </div>
+
+      <div class="trust-grid">
+        <p>
+          The code is the key, and it is made in this browser. The browser turns it into an
+          AES-256-GCM key, so the same sixteen characters open the same group on any device, and the
+          code itself is never sent: the request carries a hash of it as the group id, a hash of this
+          member's secret, and blobs sealed with the key.
+        </p>
+        <p>
+          The organizer decides who is in. A new group asks the organizer to approve each person
+          before letting them past the door, and the organizer can switch it to open joining, where
+          the code alone is enough. Each person who joins gets their own secret, and the server only
+          ever sees its hash.
+        </p>
+        <p>
+          What the server holds: the group id, the member ids, each sealed blob — its IV and its
+          ciphertext — one revision number per record, which member wrote it, and the timestamps of
+          when the group was made, when each person asked to join, and when each write arrived. It
+          cannot read the group name, a member name, a description, an amount, a payer or a split,
+          because every one of those travels sealed. It cannot check that a split adds up either, for
+          the same reason.
+        </p>
+      </div>
+
+      <div class="trust-limits">
+        <h3 class="eyebrow">What it cannot promise</h3>
+        <ul id="how-limits" class="how-limits">
+          <li>
+            <span class="limit-number" aria-hidden="true">01</span>
+            <div>
+              <strong>A code that leaks cannot be revoked.</strong> There is no list to cancel it from:
+              anyone holding it can open the group, and the only way to take it out of use is to end the
+              group and start again.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">02</span>
+            <div>
+              <strong>A malicious server can withhold or replay.</strong> It can hold back a write, or
+              answer a device that never saw the newer version with the older one, and the ledger has no
+              signature chain to catch it.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">03</span>
+            <div>
+              <strong>The copy this browser keeps is not encrypted.</strong> The cache holds only sealed
+              blobs, but the code that opens them sits in this tab's storage in the clear, so anyone who
+              can reach this browser while the tab is open can open the group.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">04</span>
+            <div>
+              <strong>Cloudflare is the only copy.</strong> There is no second replica and no backup to
+              ask for: if the group's storage is lost, the ledger is gone. Export a JSON file if you need
+              a copy of your own.
+            </div>
+          </li>
+          <li>
+            <span class="limit-number" aria-hidden="true">05</span>
+            <div>
+              <strong>There are no accounts.</strong> No email, no password, no reset — lose the code and
+              the link, and nothing on this page can recover your access: not the organizer, not the
+              operator.
+            </div>
+          </li>
+        </ul>
+      </div>
     </section>
 
     <noscript>
-      <p class="panel">
+      <p class="panel notice">
         This page needs JavaScript: the code is turned into an encryption key in your browser, and
         there is no server-side version of that.
       </p>
     </noscript>
-
-    <p class="status">
-      In development — groups, the ledger, balances, settlements, edits, delete, charts and export are live;
-      import is new.
-      <a href="https://www.332321.xyz/">The rest of the site is here.</a>
-    </p>
   </main>
 
-  <script type="module" src="app.js"></script>
+  <footer class="site-footer">
+    <div class="footer-inner app-frame">
+      <div class="footer-brand">
+        <svg class="footer-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+          <path d="M9 11.5h6.5M9 16h14M9 20.5h6.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+          <circle cx="22" cy="11.5" r="2.15" fill="#34d399" />
+          <circle cx="22" cy="20.5" r="2.15" fill="#fb7185" />
+        </svg>
+        <div>
+          <p class="footer-name">Splitter</p>
+          <p class="footer-copy">A calm shared ledger for the people you actually split with.</p>
+        </div>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="#main">Back to top</a>
+        <a href="#how-it-works">How this works</a>
+      </nav>
+      <p class="footer-note">
+        Sealed in your browser before it travels. Built to run on Cloudflare with no third-party
+        scripts, fonts or trackers.
+      </p>
+    </div>
+  </footer>
+
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+
+  <script type="module" src="app.js?v=2"></script>
 </body>
 </html>
