@@ -7,38 +7,97 @@
 
 import { allocate, custom, equal, percent, shares, subset } from './calc.js';
 
-export const MAX_PAISE = 1_000_000_000; /* ₹1,00,00,000 */
+export const MAX_PAISE = 1_000_000_000; /* 10,000,000.00 in every supported currency */
 export const DESCRIPTION_MAX = 120;
 export const NOTE_MAX = 500;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{2}:\d{2}$/;
 
+const CURRENCY_LOCALE = {
+  INR: 'en-IN',
+  EUR: 'en-IE',
+  USD: 'en-US',
+  GBP: 'en-GB'
+};
+
+/* Indian grouping (1,00,00,000) and the western form (10,000,000) are both accepted for INR. */
+const GROUPED_INDIAN = /^\d{1,3}(?:,\d{2})*,\d{3}$/;
+const GROUPED_WESTERN = /^\d{1,3}(?:,\d{3})+$/;
+
+function currencyCode(currency) {
+  const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  return Object.hasOwn(CURRENCY_LOCALE, code) ? code : 'INR';
+}
+
+function validGrouping(whole, code) {
+  if (code === 'INR') {
+    return GROUPED_INDIAN.test(whole) || GROUPED_WESTERN.test(whole);
+  }
+  return GROUPED_WESTERN.test(whole);
+}
+
+/**
+ * Split an amount string into its whole and fraction digits, or null when the separators are
+ * ambiguous. A comma is a decimal separator only in EUR, only when it is the single comma and
+ * has one or two trailing digits; everywhere else a comma groups thousands.
+ */
+function amountParts(input, code) {
+  const clean = input.trim();
+  const commas = [...clean].filter((character) => character === ',').length;
+  const dots = [...clean].filter((character) => character === '.').length;
+
+  if (dots > 1) return null;
+
+  if (code === 'EUR' && dots === 0 && commas === 1) {
+    const [whole, fraction] = clean.split(',');
+    if (/^\d+$/.test(whole) && /^\d{1,2}$/.test(fraction)) return { whole, fraction };
+  }
+
+  let whole;
+  let fraction = '';
+  if (dots === 1) {
+    [whole, fraction] = clean.split('.');
+    if (!/^\d*$/.test(fraction) || fraction.length > 2) return null;
+  } else {
+    whole = clean;
+  }
+
+  if (!/^\d+$/.test(whole) && !validGrouping(whole, code)) return null;
+  return { whole, fraction };
+}
+
+function paiseFrom({ whole, fraction }) {
+  return Number(whole.replace(/,/g, '')) * 100 + Number(fraction.padEnd(2, '0'));
+}
+
 /**
  * Read an amount of money the way a person types it, into paise.
  *
- * Commas are grouping and carry no value; at most two decimals are accepted; zero and anything
- * above one crore are refused here, before a request can exist.
+ * The group currency decides the separators: INR, USD and GBP treat commas as grouping, while
+ * EUR also accepts a single comma with one or two trailing digits as its decimal point. At most
+ * two decimals are accepted; zero and anything above the maximum are refused here, before a
+ * request can exist.
  *
  * @returns {{ok: true, paise: number} | {ok: false, message: string}}
  */
-export function parseAmount(input) {
+export function parseAmount(input, currency = 'INR') {
+  const code = currencyCode(currency);
   if (typeof input !== 'string' || input.trim() === '') {
     return { ok: false, message: 'Enter an amount.' };
   }
 
-  const clean = input.replace(/,/g, '').trim();
-  const match = clean.match(/^(\d+)(?:\.(\d{0,2}))?$/);
-  if (!match) {
-    return { ok: false, message: 'Enter an amount in rupees, with at most two decimals.' };
+  const parts = amountParts(input, code);
+  if (!parts) {
+    return { ok: false, message: 'Enter an amount with at most two decimals.' };
   }
 
-  const paise = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  const paise = paiseFrom(parts);
   if (!Number.isSafeInteger(paise) || paise <= 0) {
     return { ok: false, message: 'The amount must be more than zero.' };
   }
   if (paise > MAX_PAISE) {
-    return { ok: false, message: 'The amount can be at most ₹1,00,00,000.' };
+    return { ok: false, message: `The amount can be at most ${formatPaise(MAX_PAISE, code)}.` };
   }
   return { ok: true, paise };
 }
@@ -47,26 +106,26 @@ export function parseAmount(input) {
  * An amount inside an exact split. Empty and zero mean "not part of this split", so this reader
  * allows them; every other rule is the same as the expense amount.
  */
-export function parseCustomAmount(input) {
+export function parseCustomAmount(input, currency = 'INR') {
+  const code = currencyCode(currency);
   if (typeof input !== 'string' || input.trim() === '') return { ok: true, paise: 0 };
 
-  const clean = input.replace(/,/g, '').trim();
-  const match = clean.match(/^(\d+)(?:\.(\d{0,2}))?$/);
-  if (!match) {
-    return { ok: false, message: 'Enter each amount in rupees, with at most two decimals.' };
+  const parts = amountParts(input, code);
+  if (!parts) {
+    return { ok: false, message: 'Enter each amount with at most two decimals.' };
   }
 
-  const paise = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  const paise = paiseFrom(parts);
   if (!Number.isSafeInteger(paise) || paise > MAX_PAISE) {
-    return { ok: false, message: 'Each amount must be at most ₹1,00,00,000.' };
+    return { ok: false, message: `Each amount must be at most ${formatPaise(MAX_PAISE, code)}.` };
   }
   return { ok: true, paise };
 }
 
 /** An amount for the screen; the stored value stays in paise. */
 export function formatPaise(paise, currency = 'INR') {
-  const code = typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? currency : 'INR';
-  return new Intl.NumberFormat('en-IN', {
+  const code = currencyCode(currency);
+  return new Intl.NumberFormat(CURRENCY_LOCALE[code], {
     style: 'currency',
     currency: code,
     minimumFractionDigits: 2,
@@ -152,7 +211,8 @@ export function splitFor({
   chosenIds = [],
   percentages = {},
   shareWeights = {},
-  amounts = {}
+  amounts = {},
+  currency = 'INR'
 }) {
   try {
     if (mode === 'equal') {
@@ -196,8 +256,8 @@ export function splitFor({
           ok: false,
           message:
             delta < 0
-              ? `Short by ${formatPaise(-delta)}`
-              : `Over by ${formatPaise(delta)}`
+              ? `Short by ${formatPaise(-delta, currency)}`
+              : `Over by ${formatPaise(delta, currency)}`
         };
       }
       try {
