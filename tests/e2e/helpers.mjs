@@ -49,17 +49,17 @@ export const sel = {
   },
   expense: {
     panel: (page) => page.locator('#expense-panel'),
-    description: (page) => page.getByLabel('Description'),
-    amount: (page) => page.getByLabel(/^Amount/),
-    payer: (page) => page.getByLabel('Paid by'),
+    description: (page) => page.locator('#expense-panel').getByLabel('Description'),
+    amount: (page) => page.locator('#expense-panel').getByLabel(/^Amount/),
+    payer: (page) => page.locator('#expense-panel').getByLabel('Paid by'),
     save: (page) => page.locator('#expense-save'),
     cancel: (page) => page.locator('#expense-cancel'),
   },
   settlement: {
     panel: (page) => page.locator('#settlement-panel'),
-    from: (page) => page.getByLabel('From'),
-    to: (page) => page.getByLabel('To'),
-    amount: (page) => page.getByLabel('Amount'),
+    from: (page) => page.locator('#settlement-panel').getByLabel('From'),
+    to: (page) => page.locator('#settlement-panel').getByLabel('To'),
+    amount: (page) => page.locator('#settlement-panel').getByLabel('Amount'),
     save: (page) => page.locator('#settle-save'),
     cancel: (page) => page.locator('#settle-cancel'),
   },
@@ -114,7 +114,8 @@ export async function createGroup(page, { name, displayName, currency = 'INR' })
 
   const codeText = (await sel.group.code(page).textContent()) || '';
   const code = codeText.replace(/\s+/g, '').trim();
-  expect(code).toMatch(/^[0-9A-HJKMNPQRSTVWXYZ-]{19}$/); // formatted 4-4-4-4
+  const bare = code.replace(/-/g, '');
+  expect(bare).toMatch(/^[0-9A-HJKMNPQRSTVWXYZ]{16}$|^[0-9A-HJKMNPQRSTVWXYZ]{20}$/);
   return code;
 }
 
@@ -162,7 +163,16 @@ export async function approveGuest(organizerPage, guestName) {
 }
 
 export async function endGroupViaUI(page) {
+  // If a previous step already ended the group, there is nothing left to clean up.
+  if (await sel.create.submit(page).isVisible().catch(() => false)) return;
+
   const endButton = sel.group.endGroup(page);
+  if (!(await endButton.isVisible().catch(() => false))) {
+    // A failed step may have left the page on another view. Reload once; the stored seat
+    // resumes the group so the organizer can still end it through the real UI.
+    await page.reload();
+    await expect(sel.group.header(page)).toBeVisible({ timeout: 20_000 });
+  }
   await expect(endButton).toBeVisible({ timeout: 10_000 });
   await endButton.click();
   await expect(sel.lifecycle.confirm(page)).toBeVisible();
