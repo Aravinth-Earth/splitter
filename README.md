@@ -113,6 +113,19 @@ Prove what is live with
 curl -s https://expense-splitter.332321.xyz/api/health   # {"ok":true,"version":"…"}
 ```
 
+#### Asset versioning
+
+The Worker sends HTML and `/sw.js` as `no-cache`, any static asset whose URL carries `?v=` as
+`public, max-age=31536000, immutable`, and every other static asset as
+`public, max-age=0, must-revalidate`. A versioned file is therefore never fetched again by a repeat
+visitor: **bump its `?v=` in `public/index.html` in the same commit that changes the file**. Changing
+a file without bumping the version leaves the old copy in place for a year. Unversioned module
+imports keep their plain URL and revalidate on each load.
+
+The service worker precaches the shell as `splitter-shell-v2`. When the precache list changes, bump
+that `VERSION` together with the `?v=` of every versioned entry; `activate` deletes every cache whose
+name is not the current one, so a stale shell cannot survive a deploy.
+
 ## Licence
 
 AGPL-3.0-or-later. If you run a modified version as a network service, Section 13 requires you to offer its
