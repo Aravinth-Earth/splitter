@@ -55,6 +55,17 @@ test('the page is served at the root with the security headers', async () => {
   }
 });
 
+test('the docs page is served at /docs, and .html redirects there', async () => {
+  const docs = await get('/docs');
+  assert.equal(docs.status, 200);
+  assert.match(docs.headers.get('content-type') || '', /text\/html/);
+  assert.match(docs.text, /How Splitter works/);
+
+  const redirected = await get('/docs.html');
+  assert.equal(redirected.status, 307);
+  assert.equal(redirected.headers.get('location'), '/docs');
+});
+
 test('a missing page is a Worker 404, with the headers and no third-party script', async () => {
   const { status, headers, text } = await get('/nope');
 
@@ -103,7 +114,7 @@ test('health names the deployed version, so a build can be proven live', async (
 
   assert.equal(status, 200);
   assert.equal(headers.get('cache-control'), 'no-store');
-  assert.deepEqual(JSON.parse(text), { ok: true, version: '0.2.0' });
+  assert.deepEqual(JSON.parse(text), { ok: true, version: '0.2.1' });
 });
 
 test('the Worker sets the cache policy: pages and sw.js revalidate, ?v= is immutable', async () => {

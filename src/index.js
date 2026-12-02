@@ -15,7 +15,7 @@
 import { isGroupId, isId, isSealed } from './wire.js';
 
 const API_PREFIX = '/api';
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 
 /**
  * The Cache-Control a static asset is served with.

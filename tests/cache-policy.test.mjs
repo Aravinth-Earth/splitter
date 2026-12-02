@@ -27,7 +27,7 @@ const SHELL = [
   '/app.js?v=2',
   '/style.css?v=2',
   '/theme.js?v=2',
-  '/docs.html',
+  '/docs',
   '/balance.js',
   '/calc.js',
   '/cache.js',
@@ -211,7 +211,8 @@ test('install precaches the exact shell, and every listed file exists', async ()
 
   for (const path of SHELL) {
     const pathname = urlOf(path).pathname;
-    const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+    const file =
+      pathname === '/' ? 'index.html' : pathname === '/docs' ? 'docs.html' : pathname.slice(1);
     assert.ok(existsSync(join(PUBLIC, file)), `${path} names public/${file}, which must exist`);
   }
 });
