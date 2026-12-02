@@ -1,6 +1,6 @@
 # Splitter
 
-Split money with people you are actually with. One person creates a group, shares a 16-character code,
+Split money with people you are actually with. One person creates a group, shares one code (20 characters for new groups, 16 for groups already in the wild),
 everyone's expenses land on every screen live, and the server holds nothing it can read.
 
 The code **is** the key. The browser stretches it into an AES-256-GCM key, seals every name, amount and split

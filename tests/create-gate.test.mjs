@@ -546,7 +546,7 @@ test('create: the name, currency and my name land in the group view with no seco
   /* The header: what the group is called, the code as it is read aloud, and who I am in it. */
   assert.equal(page.text('group-name-display'), 'Goa trip', 'the typed name is trimmed and shown');
   const code = page.text('group-code');
-  assert.match(code, /^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/, `the code must read as XXXX-XXXX-XXXX-XXXX, got "${code}"`);
+  assert.match(code, /^[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$/, `the code must read as XXXX-XXXX-XXXX-XXXX-XXXX, got "${code}"`);
   assert.equal(code, formatCode(code.replace(/-/g, '')), 'the header shows the code in its formatted reading');
   assert.equal(page.text('role-line'), 'you are the organizer');
   assert.equal(page.text('who-line'), 'Asha', 'the header names you');
