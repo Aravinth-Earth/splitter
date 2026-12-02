@@ -8,9 +8,12 @@
   "scripts": {
     "dev": "wrangler dev",
     "check": "node scripts/check.mjs",
-    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:e2e": "playwright test --config playwright.config.mjs --grep-invert @prod",
+    "test:e2e:prod": "E2E_ALLOW_PROD=1 playwright test --config playwright.config.mjs tests/e2e/prod.spec.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.52.0",
     "wrangler": "^4.165.0"
   }
 }
