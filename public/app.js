@@ -4463,8 +4463,7 @@ export function init(doc = document, win = window) {
       groupName: group?.name ?? '',
       currency: groupCurrency,
       transfers: lastTransfers,
-      names: lastBalanceNames,
-      selfId
+      names: lastBalanceNames
     });
 
     const share = win.navigator?.share;
