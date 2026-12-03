@@ -3284,7 +3284,7 @@ export function init(doc = document, win = window) {
     const note = validateNote(settleNoteInput.value);
     if (!note.ok) return settleFailure(note.message, settleNoteInput);
 
-    const socket = activeSocket();
+    const socket = groupSocket();
     if (!socket) return settleFailure('The group is not connected. Try again.', settleSave);
 
     savingSettlement = true;
@@ -3316,6 +3316,23 @@ export function init(doc = document, win = window) {
         },
         { id: settlementDraftId }
       );
+
+      if (!socket.isOpen || win.navigator?.onLine === false) {
+        ledger.set(settlementDraftId, {
+          id: settlementDraftId,
+          rev: 0,
+          pending: true,
+          blob,
+          value,
+          at: Date.now(),
+          author: selfId,
+          creator: selfId
+        });
+        savingSettlement = false;
+        closeSettlementSheet();
+        setStatus('Waiting to sync.');
+        return;
+      }
     } catch {
       savingSettlement = false;
       settleSave.disabled = false;
@@ -3432,7 +3449,7 @@ export function init(doc = document, win = window) {
         { id: expenseDraftId }
       );
 
-      if (!socket.isOpen) {
+      if (!socket.isOpen || win.navigator?.onLine === false) {
         const previous = edited ? ledger.get(expenseDraftId) : null;
         ledger.set(expenseDraftId, {
           id: expenseDraftId,
