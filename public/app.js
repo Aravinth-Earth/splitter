@@ -2557,6 +2557,7 @@ export function init(doc = document, win = window) {
     lastTransfers = transfers;
     const names = new Map([...referenced].map((id) => [id, memberLabel(id)]));
     lastBalanceNames = names;
+    if (recordPaymentButton) recordPaymentButton.hidden = settlementPeople().length < 2;
     renderGroupSummary({ expenses, settlements, referenced });
 
     balanceList.textContent = '';

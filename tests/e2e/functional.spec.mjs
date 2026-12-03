@@ -23,6 +23,7 @@ test.describe('ledger tools', () => {
     });
 
     try {
+      await expect(page.locator('#record-payment')).toBeHidden();
       await page.locator('#add-expense').click();
       await expect(page.locator('#expense-panel')).toBeVisible();
       await expect(page.locator('#add-payer')).toBeHidden();
