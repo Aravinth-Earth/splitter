@@ -968,19 +968,14 @@ export function init(doc = document, win = window) {
   /** The join mode, and the one control only the organizer may use. */
   function applyMode(mode, role) {
     currentMode = mode === 'open' ? 'open' : 'approval';
-    joinModeLine.textContent =
-      currentMode === 'open'
-        ? 'Anyone with the code can join.'
-        : 'People need approval to join.';
+    joinModeLine.textContent = currentMode === 'open' ? 'Open joining' : 'Approval on';
 
     const host = role === 'organizer' || role === 'host';
     if (host) {
       toggleModeButton.hidden = false;
       toggleModeButton.disabled = false;
       toggleModeButton.textContent =
-        currentMode === 'open'
-          ? 'Require approval again'
-          : 'Open joining to anyone with the code';
+        currentMode === 'open' ? 'Require approval' : 'Open joining';
     } else {
       toggleModeButton.hidden = true;
     }
@@ -1154,7 +1149,7 @@ export function init(doc = document, win = window) {
     groupCode.textContent = formatCode(code);
     whoLine.textContent = displayName;
     whoLine.hidden = false;
-    roleLine.textContent = role === 'organizer' ? 'you are the organizer' : 'you are a member';
+    roleLine.textContent = role === 'organizer' ? 'Organizer' : 'Member';
     applyMode('approval', role);
     roster.hidden = role !== 'organizer';
     rosterPending.textContent = '';
