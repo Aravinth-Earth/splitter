@@ -54,8 +54,8 @@ function isSession(value) {
     ID.test(value.memberId) &&
     ID.test(value.memberSecret) &&
     typeof value.displayName === 'string' &&
-    value.displayName.length > 0 &&
-    value.displayName.length <= 30
+    [...value.displayName].length > 0 &&
+    [...value.displayName].length <= 30
   );
 }
 
