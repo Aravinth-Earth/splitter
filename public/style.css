@@ -1566,6 +1566,11 @@ button {
   flex: 0 1 auto;
 }
 
+html.sheet-open,
+body.sheet-open {
+  overflow: hidden;
+}
+
 .sheet-backdrop {
   position: fixed;
   z-index: 50;

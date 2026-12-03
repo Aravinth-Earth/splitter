@@ -2998,8 +2998,10 @@ export function init(doc = document, win = window) {
   }
 
   function syncSheetBackdrop() {
-    if (!sheetBackdrop) return;
-    sheetBackdrop.hidden = !activeSheetPanel();
+    const open = Boolean(activeSheetPanel());
+    if (sheetBackdrop) sheetBackdrop.hidden = !open;
+    doc.documentElement?.classList?.toggle('sheet-open', open);
+    doc.body?.classList?.toggle('sheet-open', open);
   }
 
   function closeActiveSheet() {
@@ -3116,6 +3118,7 @@ export function init(doc = document, win = window) {
     }
     renderSplit();
     expensePanel.hidden = false;
+    expensePanel.scrollTop = 0;
     syncSheetBackdrop();
     expenseDescription.focus();
   }
@@ -3218,6 +3221,7 @@ export function init(doc = document, win = window) {
     fillPeople(settleTo, people, to);
 
     settlementPanel.hidden = false;
+    settlementPanel.scrollTop = 0;
     syncSheetBackdrop();
     settleAmount.focus();
   }
