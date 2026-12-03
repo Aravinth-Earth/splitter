@@ -32,6 +32,10 @@ test('expense: a typed amount becomes integer paise, and the edges are refused',
   assert.deepEqual(parseAmount('1.'), { ok: true, paise: 100 });
   assert.deepEqual(parseAmount('0.01'), { ok: true, paise: 1 });
   assert.deepEqual(parseAmount('1,00,00,000'), { ok: true, paise: MAX_PAISE });
+  assert.deepEqual(parseAmount('1.234,56', 'EUR'), { ok: true, paise: 123_456 });
+  assert.deepEqual(parseAmount('1.234.567,89', 'EUR'), { ok: true, paise: 123_456_789 });
+  assert.deepEqual(parseAmount('1.234', 'EUR'), { ok: true, paise: 123_400 });
+  assert.deepEqual(parseAmount('1,234.56', 'EUR'), { ok: true, paise: 123_456 });
 
   for (const bad of ['', '   ', '0', '0.00', '-1', '.5', '1.234', '1,00,00,000.01', 'abc', '1e3']) {
     const result = parseAmount(bad);
@@ -95,7 +99,8 @@ test('expense: EUR reads a single comma as its decimal point', () => {
       `${currency} treats the comma as grouping, so 12,50 is ambiguous`
     );
   }
-  for (const bad of ['1,2,3', '1,23,45', '1.2.3', '1.234,56']) {
+  assert.deepEqual(parseAmount('1.234,56', 'EUR'), { ok: true, paise: 123_456 });
+  for (const bad of ['1,2,3', '1,23,45', '1.2.3', '1.234,567']) {
     assert.equal(parseAmount(bad, 'EUR').ok, false, `${JSON.stringify(bad)} is ambiguous`);
   }
 });

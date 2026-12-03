@@ -47,7 +47,25 @@ function amountParts(input, code) {
   const commas = [...clean].filter((character) => character === ',').length;
   const dots = [...clean].filter((character) => character === '.').length;
 
+  /* European form: dots group, the last comma is the decimal (1.234.567,89). */
+  if (code === 'EUR' && commas > 0 && dots > 0) {
+    const lastComma = clean.lastIndexOf(',');
+    const lastDot = clean.lastIndexOf('.');
+    if (lastComma > lastDot) {
+      const whole = clean.slice(0, lastComma).replace(/\./g, '');
+      const fraction = clean.slice(lastComma + 1);
+      if (/^\d+$/.test(whole) && /^\d{1,2}$/.test(fraction)) return { whole, fraction };
+      return null;
+    }
+  }
+
   if (dots > 1) return null;
+
+  /* A lone dot with three trailing digits is grouping in EUR (1.234), not a three-decimal price. */
+  if (code === 'EUR' && dots === 1 && commas === 0) {
+    const [whole, fraction] = clean.split('.');
+    if (/^\d+$/.test(whole) && /^\d{3}$/.test(fraction)) return { whole: `${whole}${fraction}`, fraction: '' };
+  }
 
   if (code === 'EUR' && dots === 0 && commas === 1) {
     const [whole, fraction] = clean.split(',');
