@@ -32,6 +32,24 @@ test.describe('ledger tools', () => {
     }
   });
 
+  test('a toast does not follow you to the next screen', async ({ page, request, baseURL }) => {
+    const code = await createGroup(page, {
+      name: uniqueGroupName('Toast reset'),
+      displayName: 'Asha'
+    });
+
+    try {
+      await page.locator('#copy-code').click();
+      await expect(page.locator('#toast')).toBeVisible();
+      await page.locator('#end-group').click();
+      await page.locator('#lifecycle-confirm-button').click();
+      await expect(page.locator('#create-panel')).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('#toast')).toBeHidden();
+    } finally {
+      await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
+    }
+  });
+
   test('a settlement queued offline flushes when the connection returns', async ({
     page,
     browser,

@@ -1055,6 +1055,7 @@ export function init(doc = document, win = window) {
 
   /** Replace the form with the group, in place: no modal, no confirmation, no second screen. */
   function showGroup({ code, name, displayName, role = 'organizer', memberId = null, currency = DEFAULT_CURRENCY }) {
+    clearStatus();
     group = { code, name };
     resumeSession = null;
     hideNotice();
@@ -1224,6 +1225,7 @@ export function init(doc = document, win = window) {
 
   /** The join sheet, with an optional code already in the field. */
   function showJoin({ code = '', error = '', resume = null } = {}) {
+    clearStatus();
     closeJoinSocket();
     closeExpenseSheet();
     closeSettlementSheet();
@@ -1259,6 +1261,7 @@ export function init(doc = document, win = window) {
   }
 
   function showCreate() {
+    clearStatus();
     closeJoinSocket();
     closeHostSocket();
     closeExpenseSheet();
@@ -1286,6 +1289,7 @@ export function init(doc = document, win = window) {
   }
 
   function showWaiting(code) {
+    clearStatus();
     closeExpenseSheet();
     closeSettlementSheet();
     createPanel.hidden = true;
@@ -4003,6 +4007,14 @@ export function init(doc = document, win = window) {
 
   /* A short message in the live region, cleared after a few seconds. */
   let statusTimer = null;
+
+  function clearStatus() {
+    if (statusTimer !== null) win.clearTimeout(statusTimer);
+    statusTimer = null;
+    const node = toast ?? copyStatus;
+    node.textContent = '';
+    node.hidden = true;
+  }
 
   function setStatus(message) {
     const node = toast ?? copyStatus;
