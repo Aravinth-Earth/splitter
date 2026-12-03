@@ -127,6 +127,33 @@ test.describe('ledger tools', () => {
     }
   });
 
+  test('the import confirmation takes focus and Escape cancels it', async ({ page, request, baseURL }) => {
+    const code = await createGroup(page, {
+      name: uniqueGroupName('Import focus'),
+      displayName: 'Asha'
+    });
+
+    try {
+      await addExpense(page, { description: 'Dinner', amount: '100.00' });
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.locator('#export-json').click();
+      const download = await downloadPromise;
+      const file = test.info().outputPath('roundtrip.json');
+      await download.saveAs(file);
+
+      await page.setInputFiles('#import-file', file);
+      await expect(page.locator('#import-confirm')).toBeVisible();
+      await expect(page.locator('#import-confirm-button')).toBeFocused();
+
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#import-confirm')).toBeHidden();
+      await expect(page.locator('#import-json')).toBeFocused();
+    } finally {
+      await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
+    }
+  });
+
   test('search filters, an empty result is explicit, and sort is stable', async ({ page, request, baseURL }) => {
     const code = await createGroup(page, {
       name: uniqueGroupName('Ledger tools'),

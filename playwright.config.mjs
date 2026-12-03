@@ -5,8 +5,13 @@ import { join } from 'node:path';
 // Use the VM's cached browsers when the worktree has no local Playwright install, and a system
 // Chromium when Playwright's pinned revision is absent. Never download a browser just to list or
 // run these tests. PLAYWRIGHT_BROWSERS_PATH still wins when a caller sets it.
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync('/home/builder/.cache/ms-playwright')) {
-  process.env.PLAYWRIGHT_BROWSERS_PATH = '/home/builder/.cache/ms-playwright';
+if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
+  for (const candidate of ['/home/builder/.cache/ms-playwright', '/home/cawax/.cache/ms-playwright']) {
+    if (existsSync(candidate)) {
+      process.env.PLAYWRIGHT_BROWSERS_PATH = candidate;
+      break;
+    }
+  }
 }
 
 /** A Chromium that exists, or undefined to let Playwright use its own pinned build. */
@@ -21,10 +26,8 @@ function findChromium() {
     /* no pinned build; fall through */
   }
 
-  for (const path of ['/usr/bin/chromium-browser', '/usr/bin/chromium', '/snap/bin/chromium']) {
-    if (existsSync(path)) return path;
-  }
-
+  // A cached full Chromium is better than the system package: the system Chromium in this
+  // environment cannot save blob downloads, which the export round-trip needs.
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH;
   if (root && existsSync(root)) {
     for (const directory of readdirSync(root).filter((name) => name.startsWith('chromium-'))) {
@@ -33,6 +36,10 @@ function findChromium() {
         if (existsSync(path)) return path;
       }
     }
+  }
+
+  for (const path of ['/usr/bin/chromium-browser', '/usr/bin/chromium', '/snap/bin/chromium']) {
+    if (existsSync(path)) return path;
   }
   return undefined;
 }

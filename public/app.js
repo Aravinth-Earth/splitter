@@ -819,6 +819,15 @@ export function init(doc = document, win = window) {
     pendingImport = null;
     importConfirm.hidden = true;
     importStatus.textContent = 'Import cancelled.';
+    importButton.focus();
+  });
+  importConfirm.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    pendingImport = null;
+    importConfirm.hidden = true;
+    importStatus.textContent = 'Import cancelled.';
+    importButton.focus();
   });
   addPayerButton.addEventListener('click', expandPayers);
   addAnotherPayerButton.addEventListener('click', () => addPayerRow());
@@ -4350,6 +4359,7 @@ export function init(doc = document, win = window) {
         `${countLabel(parsed.expenses.length, 'expense', 'expenses')} and ` +
         `${countLabel(parsed.settlements.length, 'payment', 'payments')}.`;
       importConfirm.hidden = false;
+      importConfirmButton.focus();
       return;
     }
 
