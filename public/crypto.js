@@ -253,7 +253,7 @@ export function avatarFor(id, name = '') {
   const hue = fnv1a(`splitter:avatar-hue:${key}`) % 360;
   return {
     shape,
-    background: `hsl(${hue} 46% 38%)`,
+    background: `hsl(${hue} 46% 30%)`,
     ink: `hsl(${hue} 90% 92%)`
   };
 }

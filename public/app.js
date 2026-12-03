@@ -4199,7 +4199,9 @@ export function init(doc = document, win = window) {
       doc.body.append(link);
       link.click();
       link.remove();
-      win.setTimeout(() => win.URL.revokeObjectURL(url), 0);
+      /* The browser reads the blob after the click returns; revoking in the same tick can leave an
+         empty or missing download. Keep it alive long enough for the download to finish. */
+      win.setTimeout(() => win.URL.revokeObjectURL(url), 60_000);
 
       const count = (value, one, many) => `${value} ${value === 1 ? one : many}`;
       exportStatus.textContent = `Exported ${count(

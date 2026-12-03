@@ -945,6 +945,48 @@ test('an avatar is a deterministic function of the id and the name', () => {
   assert.ok(!drawn.includes('Asha'), 'nor the name');
 });
 
+function hslToRgb(text) {
+  const [hue, saturation, lightness] = text
+    .slice(4, -1)
+    .split(' ')
+    .map((part) => Number(part.replace('%', '')));
+  const s = saturation / 100;
+  const l = lightness / 100;
+  const k = (n) => (n + hue / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0), f(8), f(4)].map((value) => Math.round(value * 255));
+}
+
+function luminance(rgb) {
+  const channels = rgb.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrast(left, right) {
+  const a = luminance(left);
+  const b = luminance(right);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+test('every avatar ink is readable on its background', () => {
+  let worst = { ratio: Infinity, hue: null };
+
+  for (let at = 0; at < 500; at += 1) {
+    const avatar = avatarFor(`member-${at}`, 'Asha');
+    const ratio = contrast(hslToRgb(avatar.background), hslToRgb(avatar.ink));
+    if (ratio < worst.ratio) worst = { ratio, hue: avatar.background };
+  }
+
+  assert.ok(
+    worst.ratio >= 4.5,
+    `the worst avatar pair was ${worst.ratio.toFixed(2)}:1 on ${worst.hue}, below the 4.5:1 normal-text floor`
+  );
+});
+
 test('the id and the name both choose the avatar, so no two people are handed one face', () => {
   const pairs = (avatars) => avatars.map((avatar) => `${avatar.shape} ${avatar.background}`);
   const ids = Array.from({ length: SAMPLES }, (_, at) => `member-${at}`);
