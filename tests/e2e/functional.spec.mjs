@@ -9,6 +9,22 @@ test.describe('ledger tools', () => {
     'Functional checks run against a local or preview URL; set E2E_BASE_URL.'
   );
 
+  test('more than one payer is not offered to a one-person group', async ({ page, request, baseURL }) => {
+    const code = await createGroup(page, {
+      name: uniqueGroupName('One payer'),
+      displayName: 'Asha'
+    });
+
+    try {
+      await page.locator('#add-expense').click();
+      await expect(page.locator('#expense-panel')).toBeVisible();
+      await expect(page.locator('#add-payer')).toBeHidden();
+      await page.locator('#expense-cancel').click();
+    } finally {
+      await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
+    }
+  });
+
   test('search filters, an empty result is explicit, and sort is stable', async ({ page, request, baseURL }) => {
     const code = await createGroup(page, {
       name: uniqueGroupName('Ledger tools'),

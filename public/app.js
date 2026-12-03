@@ -2737,6 +2737,12 @@ export function init(doc = document, win = window) {
     else if (select.options.length > 0) select.selectedIndex = 0;
   }
 
+  /** Offer "more than one payer" only when there is a second person to choose. */
+  function syncPayerExpand() {
+    if (!addPayerButton.parentElement) return;
+    addPayerButton.parentElement.hidden = multiPayer || splitMembers().length < 2;
+  }
+
   function renderPayerOptions() {
     const current = expensePayer.value;
     fillMemberSelect(expensePayer, current || selfId);
@@ -2745,6 +2751,7 @@ export function init(doc = document, win = window) {
       const select = row.querySelector('select');
       fillMemberSelect(select, select.value);
     }
+    syncPayerExpand();
     updatePayerTotal();
   }
 
@@ -2785,7 +2792,7 @@ export function init(doc = document, win = window) {
     if (multiPayer) return;
     multiPayer = true;
     payerSingle.hidden = true;
-    addPayerButton.parentElement.hidden = true;
+    syncPayerExpand();
     payerRows.hidden = false;
     payerTotal.hidden = false;
     addAnotherWrap.hidden = false;
@@ -2805,7 +2812,7 @@ export function init(doc = document, win = window) {
     payerTotal.hidden = true;
     addAnotherWrap.hidden = true;
     payerSingle.hidden = false;
-    addPayerButton.parentElement.hidden = false;
+    syncPayerExpand();
     if (payer) fillMemberSelect(expensePayer, payer);
   }
 
@@ -3098,7 +3105,7 @@ export function init(doc = document, win = window) {
     payerTotal.hidden = !multiPayer;
     addAnotherWrap.hidden = !multiPayer;
     payerSingle.hidden = multiPayer;
-    addPayerButton.parentElement.hidden = multiPayer;
+    syncPayerExpand();
 
     expenseDescription.value = value?.description ?? '';
     expenseAmount.value = value ? (value.amountPaise / 100).toFixed(2) : '';
