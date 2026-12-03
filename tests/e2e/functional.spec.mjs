@@ -46,6 +46,10 @@ test.describe('ledger tools', () => {
     try {
       await page.locator('#end-group').click();
       await expect(page.locator('#lifecycle-confirm')).toBeVisible();
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.locator('#lifecycle-confirm-button')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#lifecycle-cancel')).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(page.locator('#lifecycle-confirm')).toBeHidden();
       await expect(page.locator('#end-group')).toBeFocused();

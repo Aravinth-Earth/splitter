@@ -3044,9 +3044,31 @@ export function init(doc = document, win = window) {
   }
 
   function onSheetKeydown(event) {
-    if (event.key === 'Escape' && lifecycleAction !== null) {
-      event.preventDefault();
-      closeLifecycle({ focus: true });
+    if (lifecycleAction !== null) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeLifecycle({ focus: true });
+        return;
+      }
+      if (event.key === 'Tab') {
+        const buttons = [...lifecycleConfirm.querySelectorAll('button')].filter(
+          (button) => !button.hidden && !button.disabled
+        );
+        if (buttons.length === 0) return;
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        const active = doc.activeElement;
+        if (!lifecycleConfirm.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
       return;
     }
     const panel = activeSheetPanel();
