@@ -33,6 +33,7 @@ test.describe('ledger tools', () => {
 
     try {
       await addExpense(page, { description: 'Dinner', amount: '100.00' });
+      await expect(page.locator('#toast')).toHaveText('Expense added.');
       await addExpense(page, { description: 'Cab', amount: '50.00' });
       await expect(page.locator('#ledger-list')).toContainText('Dinner');
       await expect(page.locator('#ledger-list')).toContainText('Cab');

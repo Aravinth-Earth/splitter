@@ -496,6 +496,7 @@ export function init(doc = document, win = window) {
   const copyCodeButton = doc.getElementById('copy-code');
   const copyLinkButton = doc.getElementById('copy-link');
   const copyStatus = doc.getElementById('copy-status');
+  const toast = doc.getElementById('toast');
   const copyFallback = doc.getElementById('copy-fallback');
   const copyFallbackField = doc.getElementById('copy-fallback-field');
   const whoLine = doc.getElementById('who-line');
@@ -3987,14 +3988,15 @@ export function init(doc = document, win = window) {
   let statusTimer = null;
 
   function setStatus(message) {
-    copyStatus.textContent = message;
-    copyStatus.classList.toggle('toast', message !== '');
+    const node = toast ?? copyStatus;
+    node.textContent = message;
+    node.hidden = message === '';
     if (statusTimer !== null) win.clearTimeout(statusTimer);
     statusTimer = null;
     if (!message) return;
     statusTimer = win.setTimeout(() => {
-      copyStatus.textContent = '';
-      copyStatus.classList.remove('toast');
+      node.textContent = '';
+      node.hidden = true;
       statusTimer = null;
     }, 4000);
   }
