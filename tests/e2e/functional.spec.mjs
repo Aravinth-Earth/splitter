@@ -33,6 +33,27 @@ test.describe('ledger tools', () => {
     }
   });
 
+  test('the end-group confirmation closes on Escape and returns focus', async ({
+    page,
+    request,
+    baseURL
+  }) => {
+    const code = await createGroup(page, {
+      name: uniqueGroupName('Lifecycle escape'),
+      displayName: 'Asha'
+    });
+
+    try {
+      await page.locator('#end-group').click();
+      await expect(page.locator('#lifecycle-confirm')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#lifecycle-confirm')).toBeHidden();
+      await expect(page.locator('#end-group')).toBeFocused();
+    } finally {
+      await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
+    }
+  });
+
   test('a toast does not follow you to the next screen', async ({ page, request, baseURL }) => {
     const code = await createGroup(page, {
       name: uniqueGroupName('Toast reset'),

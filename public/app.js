@@ -682,6 +682,7 @@ export function init(doc = document, win = window) {
   let queuedEditBases = new Map();
   let queuedEditRetries = new Set();
   let lifecycleAction = null;
+  let lifecycleOpener = null;
   /* The one group whose session this page has closed. Frames that were already in flight and a
      cache or outbox timer that was already armed must not write to a group that is over. */
   let closedGroupId = null;
@@ -767,7 +768,7 @@ export function init(doc = document, win = window) {
   exportButton.addEventListener('click', downloadExport);
   leaveGroupButton.addEventListener('click', () => openLifecycle('leave'));
   endGroupButton.addEventListener('click', () => openLifecycle('end'));
-  lifecycleCancel.addEventListener('click', closeLifecycle);
+  lifecycleCancel.addEventListener('click', () => closeLifecycle({ focus: true }));
   lifecycleConfirmButton.addEventListener('click', confirmLifecycle);
   offlineRetry.addEventListener('click', () => {
     const socket = groupSocket();
@@ -3043,6 +3044,11 @@ export function init(doc = document, win = window) {
   }
 
   function onSheetKeydown(event) {
+    if (event.key === 'Escape' && lifecycleAction !== null) {
+      event.preventDefault();
+      closeLifecycle({ focus: true });
+      return;
+    }
     const panel = activeSheetPanel();
     if (!panel) return;
     if (event.key === 'Escape') {
@@ -4033,11 +4039,16 @@ export function init(doc = document, win = window) {
     }, 4000);
   }
 
-  function closeLifecycle() {
+  function closeLifecycle({ focus = false } = {}) {
+    const wasOpen = lifecycleAction !== null;
+    const target = lifecycleOpener;
     lifecycleAction = null;
+    lifecycleOpener = null;
     lifecycleConfirm.hidden = true;
     lifecycleText.textContent = '';
     lifecycleConfirmButton.textContent = '';
+    if (!focus || !wasOpen || groupHeader.hidden) return;
+    if (target?.isConnected !== false && typeof target?.focus === 'function') target.focus();
   }
 
   /** A deliberate second step; Cancel is focused so a stray Enter cannot end a trip. */
@@ -4047,6 +4058,8 @@ export function init(doc = document, win = window) {
       setStatus(action === 'end' ? 'Ending needs a connection.' : 'Leaving needs a connection.');
       return;
     }
+    const opener = doc.activeElement;
+    lifecycleOpener = opener && opener !== doc.body ? opener : null;
     lifecycleAction = action;
     lifecycleText.textContent =
       action === 'end'
