@@ -125,6 +125,31 @@ const SESSION_END_KEY = 'splitter:session-end';
 
 
 /**
+ * One label per member id, with a suffix for duplicate display names.
+ *
+ * Two people can choose the same name and the join flow cannot know the roster in advance. The
+ * first keeps the plain name, the next becomes `Asha (2)`, in roster order. This is presentation
+ * only: the sealed name and the id never change.
+ *
+ * @param {Map<string,string>|Array<[string,string]>} members
+ * @returns {Map<string,string>}
+ */
+export function uniqueLabels(members) {
+  const entries = members instanceof Map ? [...members.entries()] : [...members];
+  const counts = new Map();
+  const labels = new Map();
+
+  for (const [id, value] of entries) {
+    const base = typeof value === 'string' && value.trim() !== '' ? value.trim() : 'Someone';
+    const count = (counts.get(base) ?? 0) + 1;
+    counts.set(base, count);
+    labels.set(id, count === 1 ? base : `${base} (${count})`);
+  }
+
+  return labels;
+}
+
+/**
  * What a lifecycle frame means for this page.
  *
  * `ended` says the data is gone, so the page leaves the group. `wipe-failed` says the wipe stopped
@@ -1944,6 +1969,11 @@ export function init(doc = document, win = window) {
     if (frame.role !== 'host') return;
 
     const key = await keyPromise;
+    const names = new Map();
+    for (const member of frame.roster) {
+      names.set(member.id, await nameOf(key, member.nameBlob));
+    }
+    const labels = uniqueLabels(names);
     const pending = frame.roster.filter((member) => member.status === 'pending');
     const approved = frame.roster.filter(
       (member) => member.status === 'approved' && member.id !== frame.memberId
@@ -1979,7 +2009,7 @@ export function init(doc = document, win = window) {
       chip.className = 'chip';
 
       const label = doc.createElement('span');
-      label.textContent = await nameOf(key, member.nameBlob);
+      label.textContent = labels.get(member.id) || 'Someone';
 
       const allow = doc.createElement('button');
       allow.type = 'button';
@@ -2008,7 +2038,7 @@ export function init(doc = document, win = window) {
       chip.className = 'chip';
 
       const label = doc.createElement('span');
-      label.textContent = await nameOf(key, member.nameBlob);
+      label.textContent = labels.get(member.id) || 'Someone';
 
       const state = doc.createElement('span');
       state.className = 'muted';
@@ -2022,7 +2052,7 @@ export function init(doc = document, win = window) {
       chip.className = 'chip';
 
       const label = doc.createElement('span');
-      label.textContent = await nameOf(key, member.nameBlob);
+      label.textContent = labels.get(member.id) || 'Someone';
 
       const remove = doc.createElement('button');
       remove.type = 'button';
@@ -2091,7 +2121,7 @@ export function init(doc = document, win = window) {
   }
 
   function memberLabel(id) {
-    const name = members.get(id);
+    const name = uniqueLabels(members).get(id);
     if (!name) return 'Someone';
     if (leftMembers.has(id)) return `${name} · left`;
     return removedMembers.has(id) ? `${name} · removed` : name;
