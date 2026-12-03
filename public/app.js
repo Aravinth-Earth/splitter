@@ -3077,6 +3077,7 @@ export function init(doc = document, win = window) {
 
   function openExpenseSheet(record = null) {
     if (!group || record?.deleted) return;
+    clearStatus();
 
     /* The first expense is the other ending of the code hint: it has done its job once the person
        is past sharing the code and into the ledger. */
@@ -3210,6 +3211,7 @@ export function init(doc = document, win = window) {
 
   function openSettlement(transfer = null) {
     if (!group) return;
+    clearStatus();
     const opener = doc.activeElement;
     if (settlementPanel.hidden) {
       settleSheetOpener = opener && opener !== doc.body ? opener : null;

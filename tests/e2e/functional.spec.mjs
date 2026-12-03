@@ -69,6 +69,10 @@ test.describe('ledger tools', () => {
 
       await addExpense(page, { description: 'Dinner', amount: '100.00' });
       await expect(page.locator('#ledger-list')).toContainText('Dinner');
+      await expect(page.locator('#toast')).toHaveText('Expense added.');
+      await page.locator('#record-payment').click();
+      await expect(page.locator('#toast')).toBeHidden();
+      await page.locator('#settle-cancel').click();
 
       await page.context().setOffline(true);
       await expect(page.locator('#connection')).toBeVisible({ timeout: 15_000 });
