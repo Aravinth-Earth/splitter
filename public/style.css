@@ -2593,8 +2593,13 @@ button {
   }
 
   .sheet {
-    top: 2rem;
+    top: 50%;
+    right: auto;
     bottom: auto;
+    left: 50%;
+    width: min(44rem, calc(100vw - 4rem));
+    margin: 0;
+    transform: translate(-50%, -50%);
     border-radius: var(--radius-xl);
     border-bottom: 1px solid var(--border);
     max-height: calc(100vh - 4rem);
