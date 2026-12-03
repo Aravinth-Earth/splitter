@@ -34,6 +34,31 @@ test.describe('sheet layout', () => {
     });
   }
 
+  test('text links meet the 24px target floor', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('a[href]')]
+        .filter((link) => {
+          const style = getComputedStyle(link);
+          const rect = link.getBoundingClientRect();
+          return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+        })
+        .map((link) => ({
+          text: link.textContent.trim().slice(0, 40),
+          height: link.getBoundingClientRect().height
+        }))
+        .filter((link) => link.height < 24)
+    );
+
+    expect(small, JSON.stringify(small)).toEqual([]);
+    expect(
+      await page.evaluate(() => getComputedStyle(document.getElementById('toast')).pointerEvents),
+      'a status toast never takes a tap'
+    ).toBe('none');
+  });
+
   test('a sheet locks the page and reopens at the top', async ({ page, request, baseURL }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const code = await createGroup(page, {

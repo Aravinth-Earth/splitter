@@ -33,6 +33,31 @@ test.describe('ledger tools', () => {
     }
   });
 
+  test('the end-group confirmation closes on Escape and returns focus', async ({
+    page,
+    request,
+    baseURL
+  }) => {
+    const code = await createGroup(page, {
+      name: uniqueGroupName('Lifecycle escape'),
+      displayName: 'Asha'
+    });
+
+    try {
+      await page.locator('#end-group').click();
+      await expect(page.locator('#lifecycle-confirm')).toBeVisible();
+      await page.keyboard.press('Shift+Tab');
+      await expect(page.locator('#lifecycle-confirm-button')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#lifecycle-cancel')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#lifecycle-confirm')).toBeHidden();
+      await expect(page.locator('#end-group')).toBeFocused();
+    } finally {
+      await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
+    }
+  });
+
   test('a toast does not follow you to the next screen', async ({ page, request, baseURL }) => {
     const code = await createGroup(page, {
       name: uniqueGroupName('Toast reset'),
@@ -98,6 +123,33 @@ test.describe('ledger tools', () => {
     } finally {
       await guestContext.close().catch(() => {});
       await page.context().setOffline(false).catch(() => {});
+      await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
+    }
+  });
+
+  test('the import confirmation takes focus and Escape cancels it', async ({ page, request, baseURL }) => {
+    const code = await createGroup(page, {
+      name: uniqueGroupName('Import focus'),
+      displayName: 'Asha'
+    });
+
+    try {
+      await addExpense(page, { description: 'Dinner', amount: '100.00' });
+
+      const downloadPromise = page.waitForEvent('download');
+      await page.locator('#export-json').click();
+      const download = await downloadPromise;
+      const file = test.info().outputPath('roundtrip.json');
+      await download.saveAs(file);
+
+      await page.setInputFiles('#import-file', file);
+      await expect(page.locator('#import-confirm')).toBeVisible();
+      await expect(page.locator('#import-confirm-button')).toBeFocused();
+
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#import-confirm')).toBeHidden();
+      await expect(page.locator('#import-json')).toBeFocused();
+    } finally {
       await cleanupGroup({ page, request, baseURL, code, cleanupState: {} });
     }
   });

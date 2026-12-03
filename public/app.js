@@ -125,6 +125,31 @@ const SESSION_END_KEY = 'splitter:session-end';
 
 
 /**
+ * One label per member id, with a suffix for duplicate display names.
+ *
+ * Two people can choose the same name and the join flow cannot know the roster in advance. The
+ * first keeps the plain name, the next becomes `Asha (2)`, in roster order. This is presentation
+ * only: the sealed name and the id never change.
+ *
+ * @param {Map<string,string>|Array<[string,string]>} members
+ * @returns {Map<string,string>}
+ */
+export function uniqueLabels(members) {
+  const entries = members instanceof Map ? [...members.entries()] : [...members];
+  const counts = new Map();
+  const labels = new Map();
+
+  for (const [id, value] of entries) {
+    const base = typeof value === 'string' && value.trim() !== '' ? value.trim() : 'Someone';
+    const count = (counts.get(base) ?? 0) + 1;
+    counts.set(base, count);
+    labels.set(id, count === 1 ? base : `${base} (${count})`);
+  }
+
+  return labels;
+}
+
+/**
  * What a lifecycle frame means for this page.
  *
  * `ended` says the data is gone, so the page leaves the group. `wipe-failed` says the wipe stopped
@@ -682,6 +707,7 @@ export function init(doc = document, win = window) {
   let queuedEditBases = new Map();
   let queuedEditRetries = new Set();
   let lifecycleAction = null;
+  let lifecycleOpener = null;
   /* The one group whose session this page has closed. Frames that were already in flight and a
      cache or outbox timer that was already armed must not write to a group that is over. */
   let closedGroupId = null;
@@ -767,7 +793,7 @@ export function init(doc = document, win = window) {
   exportButton.addEventListener('click', downloadExport);
   leaveGroupButton.addEventListener('click', () => openLifecycle('leave'));
   endGroupButton.addEventListener('click', () => openLifecycle('end'));
-  lifecycleCancel.addEventListener('click', closeLifecycle);
+  lifecycleCancel.addEventListener('click', () => closeLifecycle({ focus: true }));
   lifecycleConfirmButton.addEventListener('click', confirmLifecycle);
   offlineRetry.addEventListener('click', () => {
     const socket = groupSocket();
@@ -793,6 +819,15 @@ export function init(doc = document, win = window) {
     pendingImport = null;
     importConfirm.hidden = true;
     importStatus.textContent = 'Import cancelled.';
+    importButton.focus();
+  });
+  importConfirm.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    pendingImport = null;
+    importConfirm.hidden = true;
+    importStatus.textContent = 'Import cancelled.';
+    importButton.focus();
   });
   addPayerButton.addEventListener('click', expandPayers);
   addAnotherPayerButton.addEventListener('click', () => addPayerRow());
@@ -933,19 +968,14 @@ export function init(doc = document, win = window) {
   /** The join mode, and the one control only the organizer may use. */
   function applyMode(mode, role) {
     currentMode = mode === 'open' ? 'open' : 'approval';
-    joinModeLine.textContent =
-      currentMode === 'open'
-        ? 'Anyone with the code can join.'
-        : 'People need approval to join.';
+    joinModeLine.textContent = currentMode === 'open' ? 'Open joining' : 'Approval on';
 
     const host = role === 'organizer' || role === 'host';
     if (host) {
       toggleModeButton.hidden = false;
       toggleModeButton.disabled = false;
       toggleModeButton.textContent =
-        currentMode === 'open'
-          ? 'Require approval again'
-          : 'Open joining to anyone with the code';
+        currentMode === 'open' ? 'Require approval' : 'Open joining';
     } else {
       toggleModeButton.hidden = true;
     }
@@ -1119,7 +1149,7 @@ export function init(doc = document, win = window) {
     groupCode.textContent = formatCode(code);
     whoLine.textContent = displayName;
     whoLine.hidden = false;
-    roleLine.textContent = role === 'organizer' ? 'you are the organizer' : 'you are a member';
+    roleLine.textContent = role === 'organizer' ? 'Organizer' : 'Member';
     applyMode('approval', role);
     roster.hidden = role !== 'organizer';
     rosterPending.textContent = '';
@@ -1943,6 +1973,11 @@ export function init(doc = document, win = window) {
     if (frame.role !== 'host') return;
 
     const key = await keyPromise;
+    const names = new Map();
+    for (const member of frame.roster) {
+      names.set(member.id, await nameOf(key, member.nameBlob));
+    }
+    const labels = uniqueLabels(names);
     const pending = frame.roster.filter((member) => member.status === 'pending');
     const approved = frame.roster.filter(
       (member) => member.status === 'approved' && member.id !== frame.memberId
@@ -1978,7 +2013,7 @@ export function init(doc = document, win = window) {
       chip.className = 'chip';
 
       const label = doc.createElement('span');
-      label.textContent = await nameOf(key, member.nameBlob);
+      label.textContent = labels.get(member.id) || 'Someone';
 
       const allow = doc.createElement('button');
       allow.type = 'button';
@@ -2007,7 +2042,7 @@ export function init(doc = document, win = window) {
       chip.className = 'chip';
 
       const label = doc.createElement('span');
-      label.textContent = await nameOf(key, member.nameBlob);
+      label.textContent = labels.get(member.id) || 'Someone';
 
       const state = doc.createElement('span');
       state.className = 'muted';
@@ -2021,7 +2056,7 @@ export function init(doc = document, win = window) {
       chip.className = 'chip';
 
       const label = doc.createElement('span');
-      label.textContent = await nameOf(key, member.nameBlob);
+      label.textContent = labels.get(member.id) || 'Someone';
 
       const remove = doc.createElement('button');
       remove.type = 'button';
@@ -2090,7 +2125,7 @@ export function init(doc = document, win = window) {
   }
 
   function memberLabel(id) {
-    const name = members.get(id);
+    const name = uniqueLabels(members).get(id);
     if (!name) return 'Someone';
     if (leftMembers.has(id)) return `${name} · left`;
     return removedMembers.has(id) ? `${name} · removed` : name;
@@ -3043,6 +3078,33 @@ export function init(doc = document, win = window) {
   }
 
   function onSheetKeydown(event) {
+    if (lifecycleAction !== null) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeLifecycle({ focus: true });
+        return;
+      }
+      if (event.key === 'Tab') {
+        const buttons = [...lifecycleConfirm.querySelectorAll('button')].filter(
+          (button) => !button.hidden && !button.disabled
+        );
+        if (buttons.length === 0) return;
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        const active = doc.activeElement;
+        if (!lifecycleConfirm.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
     const panel = activeSheetPanel();
     if (!panel) return;
     if (event.key === 'Escape') {
@@ -4033,11 +4095,16 @@ export function init(doc = document, win = window) {
     }, 4000);
   }
 
-  function closeLifecycle() {
+  function closeLifecycle({ focus = false } = {}) {
+    const wasOpen = lifecycleAction !== null;
+    const target = lifecycleOpener;
     lifecycleAction = null;
+    lifecycleOpener = null;
     lifecycleConfirm.hidden = true;
     lifecycleText.textContent = '';
     lifecycleConfirmButton.textContent = '';
+    if (!focus || !wasOpen || groupHeader.hidden) return;
+    if (target?.isConnected !== false && typeof target?.focus === 'function') target.focus();
   }
 
   /** A deliberate second step; Cancel is focused so a stray Enter cannot end a trip. */
@@ -4047,6 +4114,8 @@ export function init(doc = document, win = window) {
       setStatus(action === 'end' ? 'Ending needs a connection.' : 'Leaving needs a connection.');
       return;
     }
+    const opener = doc.activeElement;
+    lifecycleOpener = opener && opener !== doc.body ? opener : null;
     lifecycleAction = action;
     lifecycleText.textContent =
       action === 'end'
@@ -4199,7 +4268,9 @@ export function init(doc = document, win = window) {
       doc.body.append(link);
       link.click();
       link.remove();
-      win.setTimeout(() => win.URL.revokeObjectURL(url), 0);
+      /* The browser reads the blob after the click returns; revoking in the same tick can leave an
+         empty or missing download. Keep it alive long enough for the download to finish. */
+      win.setTimeout(() => win.URL.revokeObjectURL(url), 60_000);
 
       const count = (value, one, many) => `${value} ${value === 1 ? one : many}`;
       exportStatus.textContent = `Exported ${count(
@@ -4283,6 +4354,7 @@ export function init(doc = document, win = window) {
         `${countLabel(parsed.expenses.length, 'expense', 'expenses')} and ` +
         `${countLabel(parsed.settlements.length, 'payment', 'payments')}.`;
       importConfirm.hidden = false;
+      importConfirmButton.focus();
       return;
     }
 

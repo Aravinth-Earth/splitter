@@ -449,6 +449,7 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  min-height: 1.5rem;
   font-weight: 650;
   text-decoration: none;
 }
@@ -1588,6 +1589,7 @@ body.sheet-open {
   font-weight: 600;
   text-align: center;
   transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .sheet-backdrop {
@@ -1871,6 +1873,9 @@ body.sheet-open {
 }
 
 .footer-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
   color: var(--text);
   font-size: var(--text-sm);
   font-weight: 650;

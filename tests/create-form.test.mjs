@@ -23,6 +23,7 @@ import {
   inviteLink,
   normalizeCurrency,
   shareInvite,
+  uniqueLabels,
   validateDisplayName,
   validateGroupName,
   writeClipboardText
@@ -134,6 +135,24 @@ test('a display name is counted by code point and sent trimmed', () => {
   assert.equal(validateDisplayName(emoji.repeat(31)).ok, false, 'thirty-one emoji are over the limit');
 
   assert.equal(validateDisplayName('  Ana  ').value, 'Ana');
+});
+
+test('two people with one name get one label each, without changing the name', () => {
+  const labels = uniqueLabels(
+    new Map([
+      ['a', 'Asha'],
+      ['b', 'Asha'],
+      ['c', 'Balan'],
+      ['d', 'Asha']
+    ])
+  );
+
+  assert.deepEqual(
+    [...labels.values()],
+    ['Asha', 'Asha (2)', 'Balan', 'Asha (3)'],
+    'the first keeps the plain name, later duplicates take a roster-order suffix'
+  );
+  assert.equal(labels.get('a'), 'Asha', 'the underlying name is never rewritten');
 });
 
 /* ----------------------------------------------------------------- currency */

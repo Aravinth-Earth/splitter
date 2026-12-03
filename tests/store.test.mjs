@@ -69,6 +69,17 @@ test('store: a session round-trips, and the last group follows it', () => {
   assert.equal(lastGroup(local), null, 'forgetting the last group clears the pointer');
 });
 
+test('store: a 30-code-point name survives even when UTF-16 is longer', () => {
+  const local = fakeStorage();
+  const name = '🙂'.repeat(30);
+
+  assert.equal([...name].length, 30);
+  assert.equal(name.length, 60, 'the fixture must be longer than 30 UTF-16 units');
+  assert.equal(saveSession(local, session({ displayName: name })), true);
+  assert.equal(sessionFor(local, GROUP).displayName, name);
+  assert.equal(saveSession(local, session({ displayName: '🙂'.repeat(31) })), false);
+});
+
 test('store: the code is kept for the tab and never in local storage', () => {
   const local = fakeStorage();
   const tab = fakeStorage();
