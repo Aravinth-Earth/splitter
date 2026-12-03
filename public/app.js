@@ -1084,6 +1084,10 @@ export function init(doc = document, win = window) {
     presence.textContent = '';
     if (memberId) members.set(memberId, selfName);
     ledger = new Map();
+    ledgerQuery = '';
+    ledgerOrder = 'newest';
+    if (ledgerSearch) ledgerSearch.value = '';
+    if (ledgerSort) ledgerSort.value = 'newest';
     expenseDraftId = null;
     pendingExpenseId = null;
     savingExpense = false;
@@ -2328,7 +2332,10 @@ export function init(doc = document, win = window) {
     emptyLedger.hidden = allRows.length !== 0;
     const totalPaise = filtered.reduce((sum, record) => sum + (record.value?.amountPaise ?? 0), 0);
     if (ledgerCount) {
-      ledgerCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'expense' : 'expenses'} · ${formatPaise(totalPaise, groupCurrency)}`;
+      ledgerCount.textContent =
+        query && filtered.length === 0
+          ? 'No matches.'
+          : `${filtered.length} ${filtered.length === 1 ? 'expense' : 'expenses'} · ${formatPaise(totalPaise, groupCurrency)}`;
     }
 
     /* Rows are keyed by record id and patched where a value moved. This runs on every frame, and
