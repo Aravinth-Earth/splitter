@@ -1589,6 +1589,7 @@ body.sheet-open {
   font-weight: 600;
   text-align: center;
   transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .sheet-backdrop {

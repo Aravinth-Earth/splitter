@@ -53,6 +53,10 @@ test.describe('sheet layout', () => {
     );
 
     expect(small, JSON.stringify(small)).toEqual([]);
+    expect(
+      await page.evaluate(() => getComputedStyle(document.getElementById('toast')).pointerEvents),
+      'a status toast never takes a tap'
+    ).toBe('none');
   });
 
   test('a sheet locks the page and reopens at the top', async ({ page, request, baseURL }) => {
