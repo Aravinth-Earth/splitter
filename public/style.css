@@ -1566,6 +1566,30 @@ button {
   flex: 0 1 auto;
 }
 
+html.sheet-open,
+body.sheet-open {
+  overflow: hidden;
+}
+
+/* Feedback for an action sits near the action, not in the invite card above the fold. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 70;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
 .sheet-backdrop {
   position: fixed;
   z-index: 50;
@@ -2593,8 +2617,13 @@ button {
   }
 
   .sheet {
-    top: 2rem;
+    top: 50%;
+    right: auto;
     bottom: auto;
+    left: 50%;
+    width: min(44rem, calc(100vw - 4rem));
+    margin: 0;
+    transform: translate(-50%, -50%);
     border-radius: var(--radius-xl);
     border-bottom: 1px solid var(--border);
     max-height: calc(100vh - 4rem);

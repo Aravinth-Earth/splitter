@@ -379,7 +379,7 @@
           <p id="settle-note" class="muted settle-note"></p>
           <p class="balance-actions">
             <button id="copy-settle-summary" class="secondary" type="button">Copy settle-up summary</button>
-            <button id="record-payment" class="secondary" type="button">Record a payment</button>
+            <button id="record-payment" class="secondary" type="button" hidden>Record a payment</button>
           </p>
           <p id="settle-copy-status" class="muted copy-status" role="status" aria-live="polite"></p>
         </div>
@@ -589,6 +589,7 @@
   </footer>
 
   <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="app.js?v=2"></script>
 </body>

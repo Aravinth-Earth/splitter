@@ -276,11 +276,10 @@ export function splitFor({
  * Plain text for a settle-up summary. It names the people and amounts, never the group code or
  * invite link, so it is safe to paste into a chat.
  */
-export function settleUpSummaryText({ groupName, currency, transfers, names, selfId }) {
+export function settleUpSummaryText({ groupName, currency, transfers, names }) {
   const title = typeof groupName === 'string' && groupName.trim() ? groupName.trim() : 'Group';
   const code = currencyCode(currency);
   const labelFor = (id) => {
-    if (selfId && id === selfId) return 'You';
     if (names && typeof names.get === 'function') return names.get(id) || 'Someone';
     return names?.[id] || 'Someone';
   };

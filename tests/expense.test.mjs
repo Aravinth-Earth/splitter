@@ -16,6 +16,7 @@ import {
   formatPaise,
   parseAmount,
   parseCustomAmount,
+  settleUpSummaryText,
   settlementAad,
   splitFor,
   validateDate,
@@ -342,6 +343,23 @@ test('expense: a custom amount may be blank or zero, and no amount leaves the sh
   assert.equal(parseCustomAmount('1,00,00,000.01').ok, false);
 });
 
+
+test('expense: a shared settle-up summary uses names, never "You"', () => {
+  const names = new Map([
+    ['a', 'Asha'],
+    ['b', 'Balan']
+  ]);
+  const text = settleUpSummaryText({
+    groupName: 'Goa trip',
+    currency: 'INR',
+    transfers: [{ from: 'b', to: 'a', amountPaise: 5_000 }],
+    names
+  });
+
+  assert.match(text, /^Settle up — Goa trip/);
+  assert.match(text, /Balan pays Asha ₹50\.00/);
+  assert.equal(text.includes('You'), false, 'a message shared into a chat must name the person');
+});
 
 test('expense: a settlement cannot be opened as an expense', async () => {
   const code = 'ABCDEFGHJKMNPQRS';

@@ -496,6 +496,7 @@ export function init(doc = document, win = window) {
   const copyCodeButton = doc.getElementById('copy-code');
   const copyLinkButton = doc.getElementById('copy-link');
   const copyStatus = doc.getElementById('copy-status');
+  const toast = doc.getElementById('toast');
   const copyFallback = doc.getElementById('copy-fallback');
   const copyFallbackField = doc.getElementById('copy-fallback-field');
   const whoLine = doc.getElementById('who-line');
@@ -1054,6 +1055,7 @@ export function init(doc = document, win = window) {
 
   /** Replace the form with the group, in place: no modal, no confirmation, no second screen. */
   function showGroup({ code, name, displayName, role = 'organizer', memberId = null, currency = DEFAULT_CURRENCY }) {
+    clearStatus();
     group = { code, name };
     resumeSession = null;
     hideNotice();
@@ -1084,6 +1086,10 @@ export function init(doc = document, win = window) {
     presence.textContent = '';
     if (memberId) members.set(memberId, selfName);
     ledger = new Map();
+    ledgerQuery = '';
+    ledgerOrder = 'newest';
+    if (ledgerSearch) ledgerSearch.value = '';
+    if (ledgerSort) ledgerSort.value = 'newest';
     expenseDraftId = null;
     pendingExpenseId = null;
     savingExpense = false;
@@ -1219,6 +1225,7 @@ export function init(doc = document, win = window) {
 
   /** The join sheet, with an optional code already in the field. */
   function showJoin({ code = '', error = '', resume = null } = {}) {
+    clearStatus();
     closeJoinSocket();
     closeExpenseSheet();
     closeSettlementSheet();
@@ -1254,6 +1261,7 @@ export function init(doc = document, win = window) {
   }
 
   function showCreate() {
+    clearStatus();
     closeJoinSocket();
     closeHostSocket();
     closeExpenseSheet();
@@ -1281,6 +1289,7 @@ export function init(doc = document, win = window) {
   }
 
   function showWaiting(code) {
+    clearStatus();
     closeExpenseSheet();
     closeSettlementSheet();
     createPanel.hidden = true;
@@ -2328,7 +2337,10 @@ export function init(doc = document, win = window) {
     emptyLedger.hidden = allRows.length !== 0;
     const totalPaise = filtered.reduce((sum, record) => sum + (record.value?.amountPaise ?? 0), 0);
     if (ledgerCount) {
-      ledgerCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'expense' : 'expenses'} · ${formatPaise(totalPaise, groupCurrency)}`;
+      ledgerCount.textContent =
+        query && filtered.length === 0
+          ? 'No matches.'
+          : `${filtered.length} ${filtered.length === 1 ? 'expense' : 'expenses'} · ${formatPaise(totalPaise, groupCurrency)}`;
     }
 
     /* Rows are keyed by record id and patched where a value moved. This runs on every frame, and
@@ -2545,6 +2557,7 @@ export function init(doc = document, win = window) {
     lastTransfers = transfers;
     const names = new Map([...referenced].map((id) => [id, memberLabel(id)]));
     lastBalanceNames = names;
+    if (recordPaymentButton) recordPaymentButton.hidden = settlementPeople().length < 2;
     renderGroupSummary({ expenses, settlements, referenced });
 
     balanceList.textContent = '';
@@ -2730,6 +2743,12 @@ export function init(doc = document, win = window) {
     else if (select.options.length > 0) select.selectedIndex = 0;
   }
 
+  /** Offer "more than one payer" only when there is a second person to choose. */
+  function syncPayerExpand() {
+    if (!addPayerButton.parentElement) return;
+    addPayerButton.parentElement.hidden = multiPayer || splitMembers().length < 2;
+  }
+
   function renderPayerOptions() {
     const current = expensePayer.value;
     fillMemberSelect(expensePayer, current || selfId);
@@ -2738,6 +2757,7 @@ export function init(doc = document, win = window) {
       const select = row.querySelector('select');
       fillMemberSelect(select, select.value);
     }
+    syncPayerExpand();
     updatePayerTotal();
   }
 
@@ -2778,7 +2798,7 @@ export function init(doc = document, win = window) {
     if (multiPayer) return;
     multiPayer = true;
     payerSingle.hidden = true;
-    addPayerButton.parentElement.hidden = true;
+    syncPayerExpand();
     payerRows.hidden = false;
     payerTotal.hidden = false;
     addAnotherWrap.hidden = false;
@@ -2798,7 +2818,7 @@ export function init(doc = document, win = window) {
     payerTotal.hidden = true;
     addAnotherWrap.hidden = true;
     payerSingle.hidden = false;
-    addPayerButton.parentElement.hidden = false;
+    syncPayerExpand();
     if (payer) fillMemberSelect(expensePayer, payer);
   }
 
@@ -2998,8 +3018,10 @@ export function init(doc = document, win = window) {
   }
 
   function syncSheetBackdrop() {
-    if (!sheetBackdrop) return;
-    sheetBackdrop.hidden = !activeSheetPanel();
+    const open = Boolean(activeSheetPanel());
+    if (sheetBackdrop) sheetBackdrop.hidden = !open;
+    doc.documentElement?.classList?.toggle('sheet-open', open);
+    doc.body?.classList?.toggle('sheet-open', open);
   }
 
   function closeActiveSheet() {
@@ -3055,6 +3077,7 @@ export function init(doc = document, win = window) {
 
   function openExpenseSheet(record = null) {
     if (!group || record?.deleted) return;
+    clearStatus();
 
     /* The first expense is the other ending of the code hint: it has done its job once the person
        is past sharing the code and into the ledger. */
@@ -3089,7 +3112,7 @@ export function init(doc = document, win = window) {
     payerTotal.hidden = !multiPayer;
     addAnotherWrap.hidden = !multiPayer;
     payerSingle.hidden = multiPayer;
-    addPayerButton.parentElement.hidden = multiPayer;
+    syncPayerExpand();
 
     expenseDescription.value = value?.description ?? '';
     expenseAmount.value = value ? (value.amountPaise / 100).toFixed(2) : '';
@@ -3116,6 +3139,7 @@ export function init(doc = document, win = window) {
     }
     renderSplit();
     expensePanel.hidden = false;
+    expensePanel.scrollTop = 0;
     syncSheetBackdrop();
     expenseDescription.focus();
   }
@@ -3187,6 +3211,7 @@ export function init(doc = document, win = window) {
 
   function openSettlement(transfer = null) {
     if (!group) return;
+    clearStatus();
     const opener = doc.activeElement;
     if (settlementPanel.hidden) {
       settleSheetOpener = opener && opener !== doc.body ? opener : null;
@@ -3218,6 +3243,7 @@ export function init(doc = document, win = window) {
     fillPeople(settleTo, people, to);
 
     settlementPanel.hidden = false;
+    settlementPanel.scrollTop = 0;
     syncSheetBackdrop();
     settleAmount.focus();
   }
@@ -3265,7 +3291,7 @@ export function init(doc = document, win = window) {
     const note = validateNote(settleNoteInput.value);
     if (!note.ok) return settleFailure(note.message, settleNoteInput);
 
-    const socket = activeSocket();
+    const socket = groupSocket();
     if (!socket) return settleFailure('The group is not connected. Try again.', settleSave);
 
     savingSettlement = true;
@@ -3297,6 +3323,23 @@ export function init(doc = document, win = window) {
         },
         { id: settlementDraftId }
       );
+
+      if (!socket.isOpen || win.navigator?.onLine === false) {
+        ledger.set(settlementDraftId, {
+          id: settlementDraftId,
+          rev: 0,
+          pending: true,
+          blob,
+          value,
+          at: Date.now(),
+          author: selfId,
+          creator: selfId
+        });
+        savingSettlement = false;
+        closeSettlementSheet();
+        setStatus('Waiting to sync.');
+        return;
+      }
     } catch {
       savingSettlement = false;
       settleSave.disabled = false;
@@ -3413,7 +3456,7 @@ export function init(doc = document, win = window) {
         { id: expenseDraftId }
       );
 
-      if (!socket.isOpen) {
+      if (!socket.isOpen || win.navigator?.onLine === false) {
         const previous = edited ? ledger.get(expenseDraftId) : null;
         ledger.set(expenseDraftId, {
           id: expenseDraftId,
@@ -3968,15 +4011,24 @@ export function init(doc = document, win = window) {
   /* A short message in the live region, cleared after a few seconds. */
   let statusTimer = null;
 
+  function clearStatus() {
+    if (statusTimer !== null) win.clearTimeout(statusTimer);
+    statusTimer = null;
+    const node = toast ?? copyStatus;
+    node.textContent = '';
+    node.hidden = true;
+  }
+
   function setStatus(message) {
-    copyStatus.textContent = message;
-    copyStatus.classList.toggle('toast', message !== '');
+    const node = toast ?? copyStatus;
+    node.textContent = message;
+    node.hidden = message === '';
     if (statusTimer !== null) win.clearTimeout(statusTimer);
     statusTimer = null;
     if (!message) return;
     statusTimer = win.setTimeout(() => {
-      copyStatus.textContent = '';
-      copyStatus.classList.remove('toast');
+      node.textContent = '';
+      node.hidden = true;
       statusTimer = null;
     }, 4000);
   }
@@ -4443,8 +4495,7 @@ export function init(doc = document, win = window) {
       groupName: group?.name ?? '',
       currency: groupCurrency,
       transfers: lastTransfers,
-      names: lastBalanceNames,
-      selfId
+      names: lastBalanceNames
     });
 
     const share = win.navigator?.share;
