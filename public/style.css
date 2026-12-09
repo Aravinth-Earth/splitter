@@ -2685,3 +2685,26 @@ body.sheet-open {
     break-inside: avoid;
   }
 }
+
+/* WCAG 2.5.5 (AAA) — 44x44 minimum touch targets. Real boxes only. */
+.brand {
+  min-height: 44px;
+}
+.theme-toggle {
+  min-height: 44px;
+  min-width: 44px;
+}
+.text-link {
+  min-height: 44px;
+}
+.link-button {
+  min-height: 44px;
+}
+.footer-nav a {
+  min-height: 44px;
+}
+label {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
