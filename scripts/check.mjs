@@ -49,7 +49,10 @@ for (const file of assets.filter((path) => path.endsWith('.js'))) {
 
 /* 2. No outbound requests to anyone but this origin. The host is compared whole, so
    `332321.xyz.attacker.example` and a `localhost` that only appears in a path cannot pass. */
-const allowedHosts = new Set(['332321.xyz', 'www.332321.xyz', 'localhost', '127.0.0.1']);
+/* The app's own origin is first-party, the way www.<zone> is, and the sitemap XML
+   namespace is a vocabulary name like the SVG one: declared, never fetched. */
+const allowedHosts = new Set(['332321.xyz', 'www.332321.xyz', 'expense-splitter.332321.xyz',
+  'www.sitemaps.org', 'localhost', '127.0.0.1']);
 const urlPattern = /\bhttps?:\/\/[^\s"'<>)]+/gi;
 /* The SVG namespace is a vocabulary name, not a request: a standalone .svg has to declare it, and
    no browser fetches it. Everything else still has to name this origin. */
