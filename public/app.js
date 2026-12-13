@@ -67,6 +67,14 @@ import {
   validateTime
 } from './expense.js';
 
+function track(n, v) { try { if (window.insights) window.insights(n, v); } catch (e) {} }
+function syncFailureValue(code) {
+  if (code === 'unapproved' || code === 'not_host' || code === 'declined' || code === 'removed') return 'auth';
+  if (code === 'too_large' || code === 'rate_limited' || code === 'group_full' || code === 'bad_request') return 'quota';
+  if (code === 'conflict' || code === 'deleted' || code === 'exists') return 'conflict';
+  return 'network';
+}
+
 /** The currencies the page offers. The list is short on purpose: every pair is a rounding rule. */
 export const CURRENCIES = Object.freeze(['INR', 'EUR', 'USD', 'GBP']);
 export const DEFAULT_CURRENCY = 'INR';
@@ -896,6 +904,7 @@ export function init(doc = document, win = window) {
 
         if ((await readCreateAnswer(response)).created) {
           hideError();
+          track('group_created');
           showGroup({
             code,
             name: fields.name,
@@ -1064,6 +1073,7 @@ export function init(doc = document, win = window) {
   }
 
   function setConnection(status) {
+    if (status === 'offline' || status === 'reconnecting') track('sync_failed', 'network');
     connectionStatus = status;
     if (status !== 'open') stateFrameSpoke = false;
     if (status !== 'open' && presentIds.size > 0) {
@@ -3697,16 +3707,19 @@ export function init(doc = document, win = window) {
       savingExpense = false;
       closeExpenseSheet();
       setStatus(notice ?? (wasEditing ? 'Expense saved.' : 'Expense added.'));
+      track('expense_added');
     }
     if (frame.id === pendingSettlementId) {
       pendingSettlementId = null;
       savingSettlement = false;
       closeSettlementSheet();
       setStatus('Payment recorded.');
+      track('settled');
     }
   }
 
   function handleExpenseRefusal(frame) {
+    if (frame?.code !== 'wiping') track('sync_failed', syncFailureValue(frame?.code));
     if (frame.id === pendingSettlementId) {
       savingSettlement = false;
       pendingSettlementId = null;
@@ -3883,6 +3896,7 @@ export function init(doc = document, win = window) {
   }
 
   function handleExpenseConflict(frame) {
+    track('sync_failed', 'conflict');
     const settling = frame.id === pendingSettlementId;
     if (settling) {
       savingSettlement = false;
@@ -4338,12 +4352,15 @@ export function init(doc = document, win = window) {
     const parsed = importGroup(text);
     if (!parsed.ok) {
       importStatus.textContent = parsed.message;
+      track('import', 'schema');
       return;
     }
     if (parsed.group.currency !== groupCurrency) {
       importStatus.textContent = `This file is in ${parsed.group.currency}; this group uses ${groupCurrency}.`;
       return;
     }
+
+    track('import', 'ok');
 
     const existing = liveRecordCount();
     if (existing > 0) {
@@ -4488,6 +4505,8 @@ export function init(doc = document, win = window) {
 
   function handleImportRefusal(frame) {
     if (!importJob) return false;
+
+    track('sync_failed', syncFailureValue(frame?.code));
 
     if (importJob.phase === 'members') {
       if (importJob.timer) win.clearTimeout(importJob.timer);
