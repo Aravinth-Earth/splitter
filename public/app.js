@@ -75,6 +75,19 @@ function syncFailureValue(code) {
   return 'network';
 }
 
+/* Bounded reasons for the outcome events below. A category, never a status line, server code,
+   room code, name or amount — the same shape the existing sync_failed values use. */
+function boundedReason(code) {
+  if (code === 'group_full' || code === 429) return 'full';
+  if (code === 'too_large' || code === 'rate_limited' || code === 'bad_request') return 'quota';
+  if (code === 'unapproved' || code === 'not_host' || code === 'declined' || code === 'removed') return 'auth';
+  if (code === 'conflict' || code === 'deleted' || code === 'exists') return 'conflict';
+  if (code === 'unknown_group' || code === 404) return 'missing';
+  if (code === 400) return 'invalid';
+  if (typeof code === 'number' && code >= 500) return 'server';
+  return 'network';
+}
+
 /** The currencies the page offers. The list is short on purpose: every pair is a rounding rule. */
 export const CURRENCIES = Object.freeze(['INR', 'EUR', 'USD', 'GBP']);
 export const DEFAULT_CURRENCY = 'INR';
@@ -665,6 +678,10 @@ export function init(doc = document, win = window) {
   /* In memory only: the code, which re-derives the key and names the group. A reload starts from
      no group at all, and nothing here is written to a store. */
   let group = null;
+  /* Page-scoped instrumentation state: entry fires once per load, the settlement flag is the
+     completion side of the abandonment ratio. Neither holds a code, name, amount or date. */
+  let sessionStarted = false;
+  let sessionSettled = false;
   let pending = false;
   let joinPending = false;
   let joinSocket = null;
@@ -782,7 +799,17 @@ export function init(doc = document, win = window) {
     void saveExpense(event);
   });
   expenseCancel.addEventListener('click', closeExpenseSheet);
-  splitModes.forEach((radio) => radio.addEventListener('change', renderSplit));
+  splitModes.forEach((radio) => radio.addEventListener('change', () => {
+    renderSplit();
+    /* Auto `chg` cannot name these radios (no id, no data-e), so the switch needs its own event.
+       The value is one of five fixed mode words — never an amount. */
+    track('splitter:split_mode', expenseMode());
+  }));
+  /* One abandonment signal per page load: a group was open and no payment was ever recorded.
+     The flag is the same completion flag `settled` sets; nothing identifying is sent. */
+  win.addEventListener('pagehide', () => {
+    if (group && !sessionSettled) track('splitter:session_abandon');
+  });
   splitInputs.addEventListener('input', updatePreview);
   splitInputs.addEventListener('change', updatePreview);
   expenseAmount.addEventListener('input', () => {
@@ -867,6 +894,7 @@ export function init(doc = document, win = window) {
 
     if (win.navigator && win.navigator.onLine === false) {
       showError(OFFLINE_MESSAGE);
+      track('splitter:room_failed', 'network');
       return;
     }
 
@@ -899,6 +927,7 @@ export function init(doc = document, win = window) {
           /* The form and its values stay exactly as they were: a full ledger frees up later, and a
              fault may not repeat. */
           showError(createErrorMessage(response.status));
+          track('splitter:room_failed', boundedReason(response.status));
           return;
         }
 
@@ -925,8 +954,10 @@ export function init(doc = document, win = window) {
       }
 
       showError(COLLISION_MESSAGE);
+      track('splitter:room_failed', 'conflict');
     } catch {
       showError(RETRY_MESSAGE);
+      track('splitter:room_failed', 'network');
     } finally {
       pending = false;
       setBusy(false);
@@ -1097,6 +1128,13 @@ export function init(doc = document, win = window) {
   function showGroup({ code, name, displayName, role = 'organizer', memberId = null, currency = DEFAULT_CURRENCY }) {
     clearStatus();
     group = { code, name };
+    /* Entry, once per page load whatever route got here. The completion flag is per session:
+       a later group on the same page starts unsettled again. */
+    if (!sessionStarted) {
+      sessionStarted = true;
+      track('splitter:entry');
+    }
+    sessionSettled = false;
     resumeSession = null;
     hideNotice();
 
@@ -1408,10 +1446,12 @@ export function init(doc = document, win = window) {
       const reachable = await probeRoom(groupId);
       if (reachable === 'missing') {
         showJoinError('No live group with that code.');
+        track('splitter:join_failed', 'missing');
         return;
       }
       if (reachable === 'offline') {
         showJoinError(OFFLINE_MESSAGE);
+        track('splitter:join_failed', 'network');
         return;
       }
 
@@ -1431,6 +1471,7 @@ export function init(doc = document, win = window) {
       });
     } catch {
       showJoinError(RETRY_MESSAGE);
+      track('splitter:join_failed', 'network');
     } finally {
       joinPending = false;
       setJoinBusy(false);
@@ -1711,6 +1752,7 @@ export function init(doc = document, win = window) {
             handleWiping();
             return;
           }
+          track('splitter:join_failed', boundedReason(frame.code));
           socket.close();
           joinSocket = null;
           if (frame.code === 'unknown_group') dropGroupCache(groupIdValue);
@@ -1776,6 +1818,9 @@ export function init(doc = document, win = window) {
             role: 'member',
             memberId
           });
+          /* The joiner's own admission is the unambiguous 'participant joined' milestone. The
+             host's roster grows from the same state frame, so it is not counted a second time. */
+          track('splitter:member_joined');
           applyMode(frame.joinMode, 'member');
           await applyGroupState(frame, groupKeyPromise);
           remember({ groupId, memberId, secret, displayName, code });
@@ -1822,6 +1867,7 @@ export function init(doc = document, win = window) {
             handleWiping();
             return;
           }
+          track('splitter:join_failed', boundedReason(frame.code));
           socket.close();
           joinSocket = null;
           if (frame.code === 'unknown_group') dropGroupCache(groupId);
@@ -2159,10 +2205,12 @@ export function init(doc = document, win = window) {
       .sort((left, right) => left[1].localeCompare(right[1]) || (left[0] < right[0] ? -1 : 1));
   }
 
-  function expenseFailure(message, field) {
+  function expenseFailure(message, field, reason) {
     expenseError.textContent = message;
     expenseError.hidden = false;
     field?.focus?.();
+    /* Only validation call sites pass a reason: a category, never the message. */
+    if (reason) track('splitter:input_invalid', reason);
   }
 
   function todayDate() {
@@ -3275,10 +3323,11 @@ export function init(doc = document, win = window) {
     select.value = selected;
   }
 
-  function settleFailure(message, field) {
+  function settleFailure(message, field, reason) {
     settleError.textContent = message;
     settleError.hidden = false;
     field?.focus?.();
+    if (reason) track('splitter:input_invalid', reason);
   }
 
   function openSettlement(transfer = null) {
@@ -3349,19 +3398,19 @@ export function init(doc = document, win = window) {
     settleError.hidden = true;
     const people = new Set(settlementPeople().map((person) => person.id));
     if (!people.has(settleFrom.value) || !people.has(settleTo.value)) {
-      return settleFailure('Choose who paid and who received.', settleFrom);
+      return settleFailure('Choose who paid and who received.', settleFrom, 'people');
     }
     if (settleFrom.value === settleTo.value) {
-      return settleFailure('A payment needs two different people.', settleTo);
+      return settleFailure('A payment needs two different people.', settleTo, 'people');
     }
     const amount = parseAmount(settleAmount.value, groupCurrency);
-    if (!amount.ok) return settleFailure(amount.message, settleAmount);
+    if (!amount.ok) return settleFailure(amount.message, settleAmount, 'amount');
     const date = validateDate(settleDate.value);
-    if (!date.ok) return settleFailure(date.message, settleDate);
+    if (!date.ok) return settleFailure(date.message, settleDate, 'date');
     const time = validateTime(settleTime.value);
-    if (!time.ok) return settleFailure(time.message, settleTime);
+    if (!time.ok) return settleFailure(time.message, settleTime, 'time');
     const note = validateNote(settleNoteInput.value);
-    if (!note.ok) return settleFailure(note.message, settleNoteInput);
+    if (!note.ok) return settleFailure(note.message, settleNoteInput, 'note');
 
     const socket = groupSocket();
     if (!socket) return settleFailure('The group is not connected. Try again.', settleSave);
@@ -3417,6 +3466,8 @@ export function init(doc = document, win = window) {
       settleSave.disabled = false;
       settleCancel.disabled = false;
       settleSave.textContent = 'Record payment';
+      /* A local encryption fault the global handler can only report as an Error class. */
+      track('splitter:seal_failed');
       settleFailure('The payment could not be sealed. Try again.', settleSave);
     }
   }
@@ -3427,34 +3478,34 @@ export function init(doc = document, win = window) {
 
     expenseError.hidden = true;
     const description = validateDescription(expenseDescription.value);
-    if (!description.ok) return expenseFailure(description.message, expenseDescription);
+    if (!description.ok) return expenseFailure(description.message, expenseDescription, 'description');
     const amount = parseAmount(expenseAmount.value, groupCurrency);
-    if (!amount.ok) return expenseFailure(amount.message, expenseAmount);
+    if (!amount.ok) return expenseFailure(amount.message, expenseAmount, 'amount');
     const date = validateDate(expenseDate.value);
-    if (!date.ok) return expenseFailure(date.message, expenseDate);
+    if (!date.ok) return expenseFailure(date.message, expenseDate, 'date');
     const time = validateTime(expenseTime.value);
-    if (!time.ok) return expenseFailure(time.message, expenseTime);
+    if (!time.ok) return expenseFailure(time.message, expenseTime, 'time');
     const note = validateNote(expenseNote.value);
-    if (!note.ok) return expenseFailure(note.message, expenseNote);
+    if (!note.ok) return expenseFailure(note.message, expenseNote, 'note');
     let payers;
     if (multiPayer) {
       const rows = [...payerRows.querySelectorAll('.payer-row')];
-      if (rows.length === 0) return expenseFailure('Add who paid.', addPayerButton);
+      if (rows.length === 0) return expenseFailure('Add who paid.', addPayerButton, 'people');
       payers = [];
       const seen = new Set();
       let paid = 0;
       for (const row of rows) {
         const select = row.querySelector('select');
         const input = row.querySelector('input');
-        if (!members.has(select.value)) return expenseFailure('Choose who paid.', select);
+        if (!members.has(select.value)) return expenseFailure('Choose who paid.', select, 'people');
         if (seen.has(select.value)) {
-          return expenseFailure('Each payer can appear only once.', select);
+          return expenseFailure('Each payer can appear only once.', select, 'people');
         }
         seen.add(select.value);
         const parsed = parseCustomAmount(input.value, groupCurrency);
-        if (!parsed.ok) return expenseFailure(parsed.message, input);
+        if (!parsed.ok) return expenseFailure(parsed.message, input, 'amount');
         if (parsed.paise <= 0) {
-          return expenseFailure('Every payer needs an amount above zero.', input);
+          return expenseFailure('Every payer needs an amount above zero.', input, 'amount');
         }
         payers.push({ memberId: select.value, amountPaise: parsed.paise });
         paid += parsed.paise;
@@ -3465,18 +3516,19 @@ export function init(doc = document, win = window) {
           delta < 0
             ? `Short by ${formatPaise(-delta, groupCurrency)}.`
             : `Over by ${formatPaise(delta, groupCurrency)}.`,
-          payerRows
+          payerRows,
+          'amount'
         );
       }
     } else {
       if (!members.has(expensePayer.value)) {
-        return expenseFailure('Choose who paid.', expensePayer);
+        return expenseFailure('Choose who paid.', expensePayer, 'people');
       }
       payers = [{ memberId: expensePayer.value, amountPaise: amount.paise }];
     }
 
     const split = currentSplit();
-    if (!split.ok) return expenseFailure(split.message, splitInputs);
+    if (!split.ok) return expenseFailure(split.message, splitInputs, 'split');
     previewShares = split.shares;
 
     const socket = groupSocket();
@@ -3555,6 +3607,8 @@ export function init(doc = document, win = window) {
       expenseSave.disabled = false;
       expenseCancel.disabled = false;
       expenseSave.textContent = editingExpense ? 'Save changes' : 'Save expense';
+      /* Same local encryption fault, on the expense path. */
+      track('splitter:seal_failed');
       expenseFailure('The expense could not be sealed. Try again.', expenseSave);
     }
   }
@@ -3715,6 +3769,8 @@ export function init(doc = document, win = window) {
       closeSettlementSheet();
       setStatus('Payment recorded.');
       track('settled');
+      /* The completion flag the pagehide listener reads; no amount or date is kept with it. */
+      sessionSettled = true;
     }
   }
 

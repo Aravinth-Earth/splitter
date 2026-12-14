@@ -27,6 +27,32 @@ Three consequences worth stating before you trust it:
 - **A malicious server can withhold or replay an old version** to a device that never saw the newer one. It still
   cannot read anything.
 
+## Instrumentation
+
+The only script besides the app is the site's own `/e.js` — no third-party analytics. Auto channels
+cover page views, clicks, form changes, errors and dwell. Application code adds only outcomes a click
+cannot describe, through one guarded helper (`track`) that calls `window.insights(name, value)`.
+Values are always bounded categories: never a name, code, description, amount, currency value or date.
+
+| Event | Value grammar | Question it answers |
+| --- | --- | --- |
+| `group_created` | — | Did the organizer create a group? |
+| `expense_added` | — | Did an expense land in the ledger? |
+| `settled` | — | Was a payment recorded? |
+| `sync_failed` | `network` · `auth` · `quota` · `conflict` | Why did a write or connection fail? |
+| `import` | `ok` · `schema` | Did an import succeed or fail validation? |
+| `splitter:entry` | — | How many page loads reached a group? |
+| `splitter:member_joined` | — | How many joins were admitted? |
+| `splitter:split_mode` | `equal` · `chosen` · `percent` · `shares` · `custom` | Which split mode was chosen? |
+| `splitter:input_invalid` | `amount` · `date` · `time` · `note` · `description` · `people` · `split` | Which field refuses input most? |
+| `splitter:room_failed` | `full` · `invalid` · `server` · `network` · `conflict` | Why did creating a group fail? |
+| `splitter:join_failed` | `full` · `quota` · `auth` · `conflict` · `missing` · `network` | Why did joining fail? |
+| `splitter:seal_failed` | — | Did local encryption fail? |
+| `splitter:session_abandon` | — | Did a group session end without a recorded payment? |
+
+Currency is picked once at create (a `change` the auto channel already names); rounding is fixed by
+the currency pair in the split maths, not a control. Neither is a switch in this build.
+
 ## Shape
 
 - **Worker** serves the page and the API on the site's own origin, with the site's CSP.
