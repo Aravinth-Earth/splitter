@@ -148,7 +148,7 @@ visitor: **bump its `?v=` in `public/index.html` in the same commit that changes
 a file without bumping the version leaves the old copy in place for a year. Unversioned module
 imports keep their plain URL and revalidate on each load.
 
-The service worker precaches the shell as `splitter-shell-v2`. When the precache list changes, bump
+The service worker precaches the shell as `splitter-shell-v3`. When the precache list changes, bump
 that `VERSION` together with the `?v=` of every versioned entry; `activate` deletes every cache whose
 name is not the current one, so a stale shell cannot survive a deploy.
 
