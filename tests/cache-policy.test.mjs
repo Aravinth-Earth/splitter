@@ -24,9 +24,9 @@ const SW_SOURCE = readFileSync(join(PUBLIC, 'sw.js'), 'utf8');
 
 const SHELL = [
   '/',
-  '/app.js?v=2',
-  '/style.css?v=2',
-  '/theme.js?v=2',
+  '/app.js?v=3',
+  '/style.css?v=3',
+  '/theme.js?v=3',
   '/docs',
   '/balance.js',
   '/calc.js',
@@ -106,7 +106,7 @@ function loadWorker({ fetchImpl = async () => Promise.reject(new Error('offline'
       return cache;
     },
     async keys() {
-      return ['splitter-shell-v1', 'splitter-shell-v2', 'splitter-shell-v0'];
+      return ['splitter-shell-v1', 'splitter-shell-v2', 'splitter-shell-v0', 'splitter-shell-v3'];
     },
     async delete(name) {
       deleted.push(name);
@@ -221,8 +221,8 @@ test('activate deletes older caches and claims open pages', async () => {
   const worker = loadWorker();
   await runLifecycle(worker, 'activate');
 
-  assert.deepEqual([...worker.deleted].sort(), ['splitter-shell-v0', 'splitter-shell-v1']);
-  assert.ok(!worker.deleted.includes('splitter-shell-v2'), 'the current cache survives');
+  assert.deepEqual([...worker.deleted].sort(), ['splitter-shell-v0', 'splitter-shell-v1', 'splitter-shell-v2']);
+  assert.ok(!worker.deleted.includes('splitter-shell-v3'), 'the current cache survives');
   assert.equal(worker.claimed, true);
 });
 
@@ -258,10 +258,10 @@ test('a versioned asset is cache-first and never re-fetched', async () => {
       fetched += 1;
       return new Response('network');
     },
-    entries: [{ url: '/app.js?v=2', response: new Response('versioned') }]
+    entries: [{ url: '/app.js?v=3', response: new Response('versioned') }]
   });
 
-  const answer = await dispatch(worker, requestOf('/app.js?v=2'));
+  const answer = await dispatch(worker, requestOf('/app.js?v=3'));
 
   assert.equal(await answer.response.text(), 'versioned');
   assert.equal(fetched, 0);
@@ -300,7 +300,7 @@ test('an opaque or failed response never replaces a cached copy', async () => {
   const opaque = loadWorker({
     fetchImpl: async () => ({ ok: true, type: 'opaque' })
   });
-  await dispatch(opaque, requestOf('/app.js?v=2'));
+  await dispatch(opaque, requestOf('/app.js?v=3'));
   assert.equal(opaque.puts.length, 0);
 
   const failed = loadWorker({

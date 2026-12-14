@@ -130,7 +130,7 @@ test('the Worker sets the cache policy: pages and sw.js revalidate, ?v= is immut
   assert.equal(worker.status, 200);
   assert.equal(worker.headers.get('cache-control'), 'no-cache');
 
-  const versioned = await get('/app.js?v=2');
+  const versioned = await get('/app.js?v=3');
   assert.equal(versioned.status, 200);
   assert.equal(versioned.headers.get('cache-control'), 'public, max-age=31536000, immutable');
 

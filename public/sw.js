@@ -13,12 +13,12 @@
  * `?v=` on a versioned entry whenever that file changes, or a repeat visit will keep the old copy.
  */
 
-const VERSION = 'splitter-shell-v2';
+const VERSION = 'splitter-shell-v3';
 const SHELL = [
   '/',
-  '/app.js?v=2',
-  '/style.css?v=2',
-  '/theme.js?v=2',
+  '/app.js?v=3',
+  '/style.css?v=3',
+  '/theme.js?v=3',
   '/docs',
   '/balance.js',
   '/calc.js',
